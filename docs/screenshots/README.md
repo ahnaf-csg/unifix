@@ -1,6 +1,6 @@
 # UniFix Screenshots (Sprints 3 and 4)
 
-Evidence of the current interface, taken from the local development server with fresh `seed_demo` data (headless Chrome, 1366 px wide; phone shots at 375 px, 2x). Branch `feature/sprint-3`, October 2026. **Sprint 4** (branch `feature/sprint-4`, November 2026): the shots marked *(Sprint 4)* were taken after a database reset (`db.sqlite3` and `media/` deleted, `migrate`, `seed_demo`), with the same headless Chrome sizes; the S-01 and A-01 shots were retaken. The Sprint 3 A-03 shots (`admin/11` to `17`, `20`) still show the reporter card's "View student record" as disabled text; from Sprint 4 it is a link to A-05, and the seed dates moved (`TIMELINE_OFFSET_DAYS`, `docs/05` §7). Since Sprint 3 every page has the NSU Navy top bar and sidebar (CR-14), so the Sprint 2 shots were retaken; only the Django admin shots (`admin/04` to `admin/07`) are from Sprint 2, because the Django admin is unchanged.
+Evidence of the current interface, taken from the local development server with fresh `seed_demo` data (headless Chrome, 1366 px wide; phone shots at 375 px, 2x). Branch `feature/sprint-3`, October 2026. **Sprint 4** (branch `feature/sprint-4`, November 2026): the shots marked *(Sprint 4)* were taken after a database reset (`db.sqlite3` and `media/` deleted, `migrate`, `seed_demo`), with the same headless Chrome sizes; the S-01 and A-01 shots were retaken. The A-03 shots `admin/11` to `17` and `20` were retaken in Sprint 4 too, in the same states, so they show the "View student record" link to A-05 and the Sprint 4 seed dates (`TIMELINE_OFFSET_DAYS`, `docs/05` §7). Since Sprint 3 every page has the NSU Navy top bar and sidebar (CR-14), so the Sprint 2 shots were retaken; only the Django admin shots (`admin/04` to `admin/07`) are from Sprint 2, because the Django admin is unchanged.
 
 Demo accounts: see the README ("Demo accounts").
 
@@ -53,16 +53,16 @@ Demo accounts: see the README ("Demo accounts").
 | `admin/08-queue-dept-admin.png` | A-02 queue (IT Services): open complaints, soonest due first, filters |
 | `admin/09-queue-overdue-filter.png` | A-02 "Overdue only" (Facilities Management): overdue rows flagged |
 | `admin/10-queue-super-admin-all.png` | A-02 for the Super Admin: all departments and statuses, department filter |
-| `admin/11-detail-submitted-action-bar.png` | A-03 on a Submitted complaint: Start review enabled, other buttons with "Available after …" hints; reporter card with the neutral avatar (VR-16) |
-| `admin/12-detail-verify-form-open.png` | A-03 Verify inline form (priority, due date) opened without JavaScript |
-| `admin/13-detail-verify-error.png` | Verify with today's date refused; the form stays open with the error (VR-05) |
-| `admin/14-detail-resolve-form-open.png` | A-03 Mark resolved form (note, optional proof photo) on an overdue complaint; grouped Me too history |
-| `admin/15-detail-resolved-proof-history.png` | A-03 after Resolve: proof of fix through `console:attachment`, history with names |
-| `admin/16-detail-internal-note-add-note.png` | A-03 with an internal note (marked "Internal") and the Add note form (public or internal) |
-| `admin/17-detail-super-admin-other-department.png` | The Super Admin on a Security complaint: full action bar (C-13), own note in the history |
+| `admin/11-detail-submitted-action-bar.png` | A-03 on a Submitted complaint (UF-0006, IT admin): Start review enabled, other buttons with "Available after …" hints; reporter card with the neutral avatar (VR-16) and the A-05 link *(Sprint 4: retaken)* |
+| `admin/12-detail-verify-form-open.png` | A-03 Verify inline form (priority, due date) opened without JavaScript (UF-0012, Under review) *(Sprint 4: retaken)* |
+| `admin/13-detail-verify-error.png` | Verify on UF-0012 with today's date refused; the form stays open with the error (VR-05); nothing saved *(Sprint 4: retaken)* |
+| `admin/14-detail-resolve-form-open.png` | A-03 Mark resolved form (note, optional proof photo) on an overdue complaint (UF-0002); grouped Me too history *(Sprint 4: retaken)* |
+| `admin/15-detail-resolved-proof-history.png` | A-03 after Resolve (UF-0001): proof of fix through `console:attachment`, history with names *(Sprint 4: retaken)* |
+| `admin/16-detail-internal-note-add-note.png` | A-03 with an internal note (marked "Internal") and the Add note form (public or internal) (UF-0004) *(Sprint 4: retaken)* |
+| `admin/17-detail-super-admin-other-department.png` | The Super Admin on a Security complaint (UF-0011): full action bar (C-13), own note in the history *(Sprint 4: retaken)* |
 | `admin/18-notifications.png` | A-06 Notifications for the Facilities admin |
 | `admin/19-phone-queue.png` | A-02 at phone width: the table scrolls inside its card |
-| `admin/20-phone-detail-actions.png` | A-03 at phone width with the Mark resolved form open |
+| `admin/20-phone-detail-actions.png` | A-03 at phone width with the Mark resolved form open (UF-0002) *(Sprint 4: retaken)* |
 | `admin/22-phone-dept-admin-dashboard.png` | A-01 (Facilities) at phone width: tables scroll inside their cards *(Sprint 4)* |
 | `admin/23-queue-resolved-this-week.png` | A-02 opened from the "Resolved this week" card: `?status=all&resolved=week`, one row as the card says (CR-16) *(Sprint 4)* |
 | `admin/24-detail-reject-reason-open.png` | A-03 Under review (UF-0012, IT admin): Reject with the reason dropdown and optional details (FB-17) *(Sprint 4)* |
