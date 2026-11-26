@@ -14,6 +14,17 @@
 - Commit messages start with the ID: `C-05: add verify action and form`.
 - Small commits, one logical change each.
 
+## Merging and tags
+
+A sprint branch is merged into `main` and tagged in **one chained command**, so a tag always sits on the merge commit in `main` (`docs/07`). Run it only after review, with tests and `verify_docs.py` passing:
+
+```
+git switch main && git pull && git merge --no-ff feature/sprint-N -m "Merge Sprint N: <summary>" && git tag -a v0.X-sprintN -m "Sprint N" && git push origin main v0.X-sprintN
+```
+
+- Never create, move or delete a tag on its own. `update-1-release` (on `update-1`, for the Update 1 presentation) is the only exception.
+- To run an older version, use a separate copy (`unifix-demo`, `unifix-s1` … `unifix-s3`) with its own database and `media/`; never switch branches in the main folder for a demo, and never swap database files.
+
 ## Database
 
 - Every model change gets a new migration (`python manage.py makemigrations`).

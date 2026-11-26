@@ -29,7 +29,7 @@
 | Oct 2026 | Tests use the MD5 password hasher (tests only) | Faster test runs; real passwords still use Django's default hasher (I-33) |
 | Oct 2026 | Sprint 2: `Notification` model built now; `submit()` writes rows for Dept Admins (list page and bell count in Sprint 3) | `submit()` is finished once; Sprint 3 starts with real data (CR-12) |
 | Oct 2026 | Sprint 2 seed: complaints in every status with history, supporters, notifications and sample files, dated relative to today | Every badge, overdue and reopened case can be shown from Sprint 2 (CR-12) |
-| Oct 2026 | S-03 status filter and `?q=` search built in Sprint 2 | Small GET form; the C-18 top-bar search reuses `?q=` in Sprint 4 (CR-12) |
+| Oct 2026 | S-03 status filter and `?q=` search built in Sprint 2 | Small GET form; the C-18 top-bar search reuses `?q=` in Sprint 5 (CR-12; moved from Sprint 4 by CR-15) |
 | Oct 2026 | Real file type detected with the `filetype` library (pure Python); 15 MB checked per file in the form; at most 5 files per complaint | No system library needed on Windows; limits enforced on the server (VR-07, CR-12) |
 | Oct 2026 | Uploads never served from `/media/`; files sent by a permission-checked view; random file names on disk | Attachments stay private, also in development (NFR-03, CR-12) |
 | Oct 2026 | S-02 is a two-step form: category and location → duplicate check → details and files | Files are uploaded only once, and only when no duplicate was chosen (CR-12) |
@@ -55,11 +55,32 @@
 | Oct 2026 | Sprint 4/5 split: Sprint 4 builds confirm/reopen/rate, reassign, user records and the A-01 cards and tables; Sprint 5 builds the A-01 charts, SA-01 reports, top-bar search and a polish pass (CR-15) | Workflow and records first; reports and search depend on complete data |
 | Oct 2026 | Final mockups use the seed data plus four planned seed additions (listed in `mockups/final/README.md`); hand-made test entries in a local database are never shown | Mockups and screenshots agree page to page and can be reproduced with `seed_demo` |
 | Oct 2026 | Proof of fix is one image (JPG, PNG, WEBP; 15 MB; content checked) | C-07 asks for a photo; same file checks as VR-07 |
-| Oct 2026 | A-02 shows open complaints by default, sorted by due date; search (`?q=`) built now, top-bar search stays disabled until C-18 | The queue is a work list; `?q=` is reused by C-18 in Sprint 4 |
+| Oct 2026 | A-02 shows open complaints by default, sorted by due date; search (`?q=`) built now, top-bar search stays disabled until C-18 | The queue is a work list; `?q=` is reused by C-18 in Sprint 5 |
 | Oct 2026 | Sprint 3 seed uses the real action methods; confirm and reopen steps keep direct writes until Sprint 4 | Those methods are Sprint 4 work (C-09) |
 | Oct 2026 | The seed runs each step with the clock set to that step's time (`clock_at()`) | The methods stamp times with `timezone.now()`; setting the clock keeps every time stamp, notification and "reopen by" date consistent without rewriting rows afterwards |
 | Oct 2026 | Reject and Resolved notifications carry the reason and the reopen deadline; the reason is shortened with "…" to fit 255 characters | The student learns why, or until when they can reopen, without opening the complaint (`03` §4) |
 | Oct 2026 | An action that is no longer possible when posted (e.g. another admin acted first) shows its error above the A-03 action bar; the methods lock the complaint row while checking the status | Its button is disabled by then, so the form is not shown; two admins cannot both act on an old status |
+| Nov 2026 | D1: the Reject reason is a field, `Complaint.reject_reason` (`duplicate`, `invalid`, `out_of_scope`, `other`; blank by default); optional details go in `ComplaintUpdate.note`; "Other" requires details; `reject(actor, reason, details="")`; the message is "UF-xxxx was rejected: <Reason label>[: details]", shortened with "…" to fit 255 (CR-16) | Reports can count reasons; the notification reads cleanly (FB-17) |
+| Nov 2026 | D2: Reassign changes the department only; the category stays as it is | Simple; the category still describes the problem |
+| Nov 2026 | D3: when adding an admin on SA-03, the Super Admin enters a temporary password twice (Django's validators); the admin changes it on Profile; no forced change and no new User field; editing a user never changes the password | Uses Django's password handling as it is |
+| Nov 2026 | D4: Confirm fix stays available on any Resolved complaint; after `resolved_at` + 7 days Reopen is shown disabled with "Reopen window ended <date>", on S-04 and S-01 | The student can always close a fixed issue; the limit stays visible (VR-06) |
+| Nov 2026 | Reject reasons are a dropdown (`select`) on A-03; the form fields are `reason` and `details`, as in `reject()` | Compact in the action bar; names match the method (mockup 04 used draft names) |
+| Nov 2026 | A user suspended or deleted while signed in is signed out on their next request by `role_required()` in `accounts/permissions.py` (built in Sprint 1, TC-07); no middleware added | Every signed-in view already passes through it; TC-97 proves it from the console |
+| Nov 2026 | Deleted accounts are final in the console (no Reactivate); only the Django admin can change them back | "Delete" should mean delete; suspend is the reversible option |
+| Nov 2026 | A Super Admin cannot suspend, delete or change the role of their own account (`can_manage_account()`); with one Super Admin this also protects the last one | Nobody can lock the console out by accident |
+| Nov 2026 | SA-03 creates Dept admins and Super admins (a Super Admin may add another); an admin's role can switch between the two (not one's own); a student's role cannot be changed, and no student becomes an admin or the other way round | Student records (student ID, complaints) and staff records stay separate |
+| Nov 2026 | Confirming or reopening changes nothing else: the S-01 "Needs your action" list is computed from the status, so the item disappears; the "Please confirm…" notification stays as history | No extra rules for two lists that already agree |
+| Nov 2026 | A-01 "Due in next 3 days": today ≤ due date ≤ today + 3, statuses verified, in progress, reopened; overdue complaints are in the Overdue table instead | Matches the mockups (a complaint due today is listed) |
+| Nov 2026 | The seed's original timeline sits `TIMELINE_OFFSET_DAYS` (4) days further back, and the Sprint 4 additions happen on the day it runs; Rafiq Hasan's older notifications are marked read first | A fresh seed reproduces every figure in the final mockups, which show the data four days after the seed events (I-79) |
+| Nov 2026 | Every account created in the app uses an `@northsouth.edu` email (VR-13 extended): registration and SA-03. The Django admin and `createsuperuser` are left as they are (the model's `clean()` still checks students only) | Staff are NSU staff; the setup tools stay usable for recovery |
+| Nov 2026 | A-02 gets a `resolved=week` filter; the A-01 "Resolved this week" card opens `?status=all&resolved=week` | The card counts complaints resolved in the last 7 days, including ones since closed; `?status=resolved` would show a different set. Card count = row count |
+| Nov 2026 | Account state badges `badge-active`, `badge-suspended`, `badge-deleted` (same colours as closed, rejected, withdrawn) | The mockups reused status classes, which would mix two meanings |
+| Nov 2026 | Pages never show rule IDs (VR-xx, FB-xx) to users; they stay in template comments, tests and docs | Built pages never did; the mockups showed them as annotations |
+| Nov 2026 | Once rated, S-04 shows "Your rating: <n> ★" and the comment; no buttons | The student sees the rating was saved; rating stays once only (VR-10) |
+| Nov 2026 | Notification wording for Confirm, Reopen, Reassign and Rate (`03` §4): "UF-xxxx was closed by the student", "UF-xxxx was reopened by the student: <reason>", "UF-xxxx was moved to <department>" / "Reassigned complaint UF-xxxx: <title>", "UF-xxxx was rated <n>/5" | Same pattern as the Sprint 3 messages; reasons shortened with "…" as for Reject |
+| Nov 2026 | C-10 Withdraw and C-17 Rating are core; no longer kept in view | Both are built (Sprint 3) or being built (Sprint 4) |
+| Nov 2026 | One-off exception: the `update-1-release` tag (31 Oct 2026) sits on the `update-1` branch for the Update 1 presentation and is not on `main`. From now on tags are made only by the chained merge command in `CONTRIBUTING.md`, on the merge commit in `main` | The presentation needed a fixed version before Sprint 3 was merged; tags on `main` stay one per sprint |
+| Nov 2026 | Older versions are run only from separate copies (`unifix-demo`, `unifix-s1` … `unifix-s3`), never by switching branches in the main folder; handovers never suggest swapping databases for a demo | Switching branches over one database and media folder mixes data and migrations |
 
 ## Keep in View
 
@@ -67,8 +88,6 @@
 |---|---|---|
 | Super Admin | Keep (users, reassign, reports) | Drop it; Dept Admins get full user control and a "Forward to department" action |
 | User deletion | Soft delete | Hard delete if soft delete causes issues |
-| Withdraw | Allowed while Submitted (`withdrawn` status) | Complaints final once submitted |
-| Student rating | Core | Move to optional if time is short |
 | Charts | Static charts | Counts and tables only |
 | Search scope | Role-scoped "contains" search on list pages | Extend: campus-wide issue search for students, filters by date, smarter matching |
 | Header, top-area spacing and layout density | Calmer header spacing (v1.2 mockups). Team note (FB-13): pages with many buttons feel cluttered; padding and spacing are reviewed after the first full build | Revisit after usability testing; adjust padding, spacing and button grouping in the polish iteration |
@@ -77,6 +96,10 @@
 | Due date after reopen | Original due date kept (may show overdue) | Admin sets a new due date on Start work |
 | Admin file access | Console twin `console:attachment` sharing the helper `send_attachment()` (Sprint 3) | One shared file URL for all roles |
 | Super Admin acting on another department | No extra notification to that department's admins | Notify the department's admins when the Super Admin acts on their complaint |
+| Reassign and the category | Category kept on reassign (D2) | The Super Admin re-picks a category of the new department |
+| Reassign and the old department | Only the reporter and the new department's admins are notified | Also notify the old department's admins, so the complaint does not silently leave their queue (I-86) |
+| Suspension date | No date stored; SA-01 "Recently suspended users" (Sprint 5) has nothing to sort by | Add `User.suspended_at` in Sprint 5 if the table needs an order |
+| Top bar at 700–960 px (FB-19) | Wraps to two rows | Fix in the Sprint 5 polish pass |
 | Login protection (FB-16) | No protection beyond Django's password checks; no code this sprint | First choice: a reCAPTCHA checkbox on the login page. Fallback: lock login for a few minutes after 5 failed attempts |
 
 Instructor feedback and iteration changes are tracked in `08_iteration_log.md`.
@@ -96,3 +119,4 @@ Instructor feedback and iteration changes are tracked in `08_iteration_log.md`.
 | Oct 2026 | Sprint 3 build: notification messages for Reject and Resolved (`03` §4); OP-11 email copies (FB-18); FB-17 Reject reason dropdown as a Sprint 4 idea; `ALLOWED_FROM`, `NOTE_STATUSES`, `department_admins()`, console templates and Sprint 3 classes in `05`; TC-62 to TC-82 and the Sprint 3 manual checklist in `10`; Iteration 3 in `08`; screenshots retaken | 02, 03, 04, 05, 07, 08, 10, screenshots |
 | Oct 2026 | Sprint 3 doc-first changes: optional gender and avatars, VR-16 (CR-13); NSU Navy chrome and tokens (CR-14); login protection kept in view (FB-16); Sprint 3 decisions; fixes I-54 to I-64 | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, `diagrams/er_diagram.*` |
 | Oct 2026 | Final mockups (CR-03 done, CR-15): `mockups/final/` with README, user stories `11`, Sprint 4/5 split in `01`, A-01 metric definitions and column trend charts in `02` §4, sprint notes and A-04 count scope in `04`, decisions, I-65 to I-68 | 00, 01, 02, 04, 07, 08, 09, 11, `mockups/final/` |
+| Nov 2026 | Sprint 4 doc-first changes (CR-16): `reject_reason` and the reason list (D1), D2–D4, notification messages for Confirm, Reopen, Reassign and Rate, Reactivate row, `student_actions()`, `reopen_deadline`, `can_manage_account()`, account state rules, A-01 definitions and the A-02 `resolved=week` filter, A-04/A-05 scope, SA-02/SA-03 fields, VR-13 for all in-app accounts, account state badges, Sprint 4 classes, seed offset and additions, C-10/C-17 no longer kept in view, fixes I-69 to I-87; tag and old-version rules | 02, 03, 04, 05, 06, 07, 08, 09, 11, `mockups/final/README.md`, `diagrams/er_diagram.*`, CLAUDE.md, CONTRIBUTING.md |

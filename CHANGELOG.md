@@ -3,6 +3,10 @@
 Format: [Keep a Changelog](https://keepachangelog.com). Versions match Git tags. Reasons for changes are in `docs/08_iteration_log.md`.
 
 ## [Unreleased]
+### Changed
+- Docs, Sprint 4 doc-first (CR-16, FB-17, FB-19): `Complaint.reject_reason` and the reason list with optional details (D1); reassign keeps the category (D2); SA-03 temporary password (D3); Confirm fix at any time and Reopen disabled after 7 days (D4); messages for Confirm, Reopen, Reassign and Rate; Reactivate row; `student_actions()`, `reopen_deadline`, `can_manage_account()` and account state rules; A-01 definitions and the A-02 `resolved=week` filter; A-04/A-05 scope; SA-02/SA-03 fields; VR-13 for every account created in the app; account state badges and Sprint 4 classes; seed offset and additions; C-10 and C-17 no longer kept in view; I-69 to I-87; tag and old-version rules in `CLAUDE.md` and `CONTRIBUTING.md`; ER diagram shows `reject_reason`.
+
+## [0.4-sprint3] - 2026-10
 ### Added
 - Sprint 3: optional gender at registration and on the profile with three SVG avatars; gender is only ever seen by its owner, everyone else sees the neutral avatar (CR-13, VR-16; migration `accounts/0002`).
 - Workflow methods on `Complaint`: `start_review`, `verify` (priority, future due date), `reject` (reason), `start_work`, `resolve` (note, optional proof photo, file removed if it fails), `withdraw`, `add_note` (public or internal; also on Resolved). Each checks who acts (VR-02) and the transition (VR-03), and writes history and notifications in one transaction. `allowed_actions(user)` with disabled-button hints, `can_add_note()`, `User.can_act_on_complaint()`.

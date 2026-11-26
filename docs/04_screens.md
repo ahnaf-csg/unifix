@@ -66,10 +66,10 @@ Built in Sprint 5 (C-18). Search reuses the existing list pages with a `?q=` par
 ### S-01 Home
 `student:home` · `student/home.html`
 
-- Shows: greeting; cards (Open, Awaiting your confirmation, Closed, Issues you supported); "Needs your action" list (Resolved → Confirm/Reopen, Closed and unrated → Rate); recent complaints table (tracking ID, title, location, status badge, due date, updated); latest notifications.
-- Buttons: **New complaint**; row → S-04.
+- Shows: greeting; cards (Open, Awaiting your confirmation, Closed, Issues you supported); "Needs your action" list (Resolved → Confirm fix and Reopen, with "Confirm or reopen by <date>"; Closed and unrated → Rate, with "Closed on <date>. How was the service?"); recent complaints table (tracking ID, title, location, status badge, due date, updated); latest notifications.
+- Buttons: **New complaint**; row → S-04. The "Needs your action" buttons (`item-actions`, from `Complaint.student_actions(user)`) are links to S-04, where the action happens. After the 7-day window, Reopen is shown disabled with the hint "Reopen window ended <date>"; Confirm fix stays available (D4, CR-16).
 - R: Complaint, Support, Notification, Rating.
-- Built in stages: Sprint 2 shows the cards, recent complaints and the Confirm/Reopen items of "Needs your action" as links to S-04; Sprint 3 adds the 5 latest notifications (with a link to S-05); Rate items with ratings arrive in Sprint 4.
+- Built in stages: Sprint 2 shows the cards, recent complaints and the Confirm/Reopen items as links; Sprint 3 adds the 5 latest notifications (with a link to S-05); Sprint 4 adds the Confirm fix, Reopen and Rate buttons.
 
 ### S-02 New complaint
 `student:complaint_new` · `student/complaint_form.html`
@@ -99,7 +99,8 @@ Two steps on one URL, so files are uploaded only once (`03_workflow.md` §6). St
 - Evidence and proof files open through `student:attachment` (permission-checked, NFR-03); the file list is the include `student/attachment_list.html` (images as thumbnails, other files as links).
 - For a supported (not reported) complaint: limited view only (VR-01), with no action buttons.
 - A complaint the student may not see shows the 404 page.
-- Buttons (by status): **Withdraw** (submitted) · **Confirm fix** and **Reopen** (resolved, within 7 days) · **Rate** (closed, not yet rated). Read-only in Sprint 2; Withdraw arrives in Sprint 3, the others in Sprint 4.
+- Buttons (by status, reporter only): **Withdraw** (submitted) · **Confirm fix** (resolved, at any time) and **Reopen** (resolved; disabled after `resolved_at` + 7 days with the hint "Reopen window ended <date>", D4) · **Rate** (closed, not yet rated). Withdraw arrived in Sprint 3, the others in Sprint 4; they come from `Complaint.student_actions(user)` and sit beside the title (`page-actions`).
+- **Confirm fix** posts straight to `student:complaint_action` with `confirm`. **Reopen** is a `<details>` form: "Still not fixed? You can reopen until <date> (7 days after it was resolved)", a required reason ("<department> sees this reason"), **Reopen complaint**. **Rate** is a `<details>` form: "How was the service?" with 1–5 stars as radio buttons (`rating-input`, "1 = poor, 5 = excellent. You can rate once."), an optional comment, **Submit rating**. Once rated, the page shows "Your rating: <n> ★" and the comment instead of the button.
 - **Withdraw** (C-10) is a `<details>` block like the A-03 action forms: it opens a short confirmation ("Withdraw this complaint? This cannot be undone.") with a **Withdraw complaint** button that posts to `student:complaint_action` with `withdraw`.
 - R: Complaint, Attachment, ComplaintUpdate (public only), Support, Rating. W: via workflow actions.
 
@@ -123,43 +124,47 @@ Two steps on one URL, so files are uploaded only once (`03_workflow.md` §6). St
 `console:dashboard` · `console/dashboard.html`
 
 - Dept Admin: own department. Super Admin: all departments (same page).
-- Built in stages: cards and tables in Sprint 4, charts in Sprint 5 (CSS bars and columns, CR-15). Until then the page is a placeholder with a link to the complaint queue (A-02).
+- Built in stages: cards and tables in Sprint 4, charts in Sprint 5 (CSS bars and columns, CR-15).
 
-- Shows: cards (New, In progress, Overdue, Resolved this week, Average rating); Overdue table; Due in next 3 days; Most supported; charts (by status, by category, weekly trend).
-- Buttons: card or row → A-02 filtered, or A-03.
+- Shows: page sub "<department or All departments> · as of <date>"; cards (`card-link`, definitions in `02` §4): **New** (→ `?status=submitted`), **In progress** (→ `?status=in_progress`), **Overdue** (→ `?overdue=1`), **Resolved this week** (→ `?status=all&resolved=week`), **Average rating** ("<n> ratings", → `?status=closed`); tables (`console/dashboard_table.html`): **Overdue** (oldest due date first, "View all" → `?overdue=1`), **Due in next 3 days** (today ≤ due ≤ today + 3, statuses verified, in progress, reopened; soonest first), **Most supported** (open, at least one supporter, by students affected; top 5); charts (by status, by category, weekly trend; Sprint 5). Every card's number equals the rows of the A-02 list it opens. The Super Admin's rows also show the department.
+- Buttons: **Open complaint queue**; card → A-02 filtered; row → A-03.
 - R: Complaint, Rating, Support.
 
 ### A-02 Complaint queue
 `console:queue` · `console/queue.html`
 
 - Shows: table (tracking ID, title, category, location, status, priority, due date, students affected, updated); overdue rows flagged (`row-overdue` and the `flag-overdue` text).
-- Filters (GET parameters, combined): `status` (default: open statuses; "All" or one status), `category`, `priority`, `overdue` (overdue only), `q` (search: tracking ID, title, room, reporter name, student ID, email; built in Sprint 3 and reused by C-18), `sort` (`due`, the default: soonest due date first, no due date last; or `updated`: most recently updated first). The Super Admin also has a `department` filter.
+- Filters (GET parameters, combined): `status` (default: open statuses; "All" or one status), `category`, `priority`, `overdue` (overdue only), `q` (search: tracking ID, title, room, reporter name, student ID, email; built in Sprint 3 and reused by C-18), `resolved` (`week`: `resolved_at` in the last 7 days; opened by the A-01 "Resolved this week" card with `status=all`, Sprint 4, CR-16), `sort` (`due`, the default: soonest due date first, no due date last; or `updated`: most recently updated first). The Super Admin also has a `department` filter.
 - Buttons: row → A-03.
 - R: Complaint (own department; all for Super Admin).
 
 ### A-03 Complaint detail and actions
 `console:complaint_detail` · `console/complaint_detail.html`
 
-- Shows: everything in S-04 plus reporter card (`reporter-card`: neutral avatar, name, student ID, email; complaints filed, complaints rejected; link to A-05, shown disabled until Sprint 4), internal notes, full history with actor names (consecutive "Me too" entries grouped), and students affected. Evidence and proof files open through `console:attachment`.
+- Shows: everything in S-04 plus reporter card (`reporter-card`: neutral avatar, name, student ID, email; complaints filed, complaints rejected; **View student record** link to A-05, enabled in Sprint 4), internal notes, full history with actor names (consecutive "Me too" entries grouped), and students affected. Evidence and proof files open through `console:attachment`.
 - Action bar (`action-bar`): **Start review · Verify · Reject · Start work · Mark resolved**, in that order, from `Complaint.allowed_actions(user)`. Only valid buttons are enabled. Each disabled button has a visible hint underneath (`action-hint`): "Done" for a step already passed, "Available after <step>" for a step still ahead, or "Not available: complaint is <status>" on a final status.
-- Start review posts straight away (no input). Every other enabled button is a `<details>`/`<summary>` block (`action-form`) that opens its inline form without JavaScript: Verify (priority, due date) · Reject (reason; from Sprint 4 a reason from a list: Duplicate, Invalid, Out of scope, Other, plus optional details, FB-17, CR-15) · Start work (optional note) · Mark resolved (note, optional proof photo). After a failed submit the page is shown again with that form open and its errors (fields from `console/action_fields.html`); if the action is no longer possible (for example another admin acted first), the error is shown above the action bar instead.
-- **Add note** (public or internal; open statuses and Resolved, `03` §2). The Super Admin also sees **Reassign** (department, reason) from Sprint 4.
+- Start review posts straight away (no input). Every other enabled button is a `<details>`/`<summary>` block (`action-form`) that opens its inline form without JavaScript: Verify (priority, due date) · Reject (from Sprint 4: `reason`, a dropdown of Duplicate, Invalid, Out of scope, Other; `details`, optional but required for Other; "The student sees the reason and these details", FB-17, CR-16) · Start work (optional note) · Mark resolved (note, optional proof photo). After a failed submit the page is shown again with that form open and its errors (fields from `console/action_fields.html`); if the action is no longer possible (for example another admin acted first), the error is shown above the action bar instead.
+- **Add note** (public or internal; open statuses and Resolved, `03` §2). The Super Admin also sees **Reassign** from Sprint 4, as its own card below Add note, on Submitted and Under review complaints only: a `<details>` form with the new department (active departments except the current one; help "Currently: <department>. The complaint returns to Submitted in the new department.") and a required reason ("The student and the new department's admins are notified."). The category is not changed (D2).
+- History: a Reject entry shows the reason label and the details.
 - The Super Admin can use every action on every department's complaints (C-13).
 - R: Complaint, Attachment, ComplaintUpdate, User. W: per `03_workflow.md` section 4.
 
 ### A-04 Students
 `console:student_list` · `console/student_list.html`
 
-- Shows: table (name, student ID, email, complaints count, open count, account state); search. Counts cover the complaints in the viewer's scope: own department for a Dept Admin (VR-02), all for the Super Admin.
+- Shows: page sub (department and "students who filed complaints in your department", or "All students", and the number); table (name, student ID, email, complaints count, open count, account state badge `badge-<state>`), ordered by name; search `?q=` (name, student ID, email). Counts cover the complaints in the viewer's scope: own department for a Dept Admin (VR-02), all for the Super Admin.
 - Dept Admin sees students who filed complaints in their department, read-only. Super Admin sees all students.
+- Buttons: name → A-05.
 - R: User, Complaint.
 
 ### A-05 Student detail
 `console:student_detail` · `console/student_detail.html`
 
-- Shows: profile fields, account state, joined date, complaint history table, ratings given.
-- Buttons (Super Admin only): **Edit** (→ SA-03) · **Suspend / Reactivate** · **Delete**.
-- R: User, Complaint, Rating.
+- Shows: name, student ID and account state badge; profile (name, student ID, email, phone, account state, joined; no gender, VR-16); complaint history table (tracking ID, title, department, status, reported) with "<n> filed · <n> rejected · supports <n>"; ratings given (complaint, stars, comment, date), or "No ratings given yet."
+- Dept Admin: only students who filed in their department (anyone else gives 404, VR-02); history, counts and ratings cover their department only (VR-02); read-only, no buttons.
+- Buttons (Super Admin only, `console/account_actions.html`): **Edit** (→ SA-03) · **Suspend** (active) / **Reactivate** (suspended) · **Delete** (active or suspended; a `<details>` confirmation, "Delete this account? It can no longer log in. Complaint history is kept."). A deleted account is final in the console: no buttons except Edit. Each posts to `console:user_state`.
+- Only students have an A-05 page; other users give 404.
+- R: User, Complaint, Rating, Support.
 
 ### A-06 Notifications · A-07 Profile
 Same as S-05 and S-06.
@@ -177,13 +182,14 @@ Same as S-05 and S-06.
 ### SA-02 Users
 `console:user_list` · `console/user_list.html`
 
-- Shows: all accounts; filter by role, department, account state; search.
+- Shows: "All accounts · <n> users"; table (name, email, role, department, account state badge, joined), ordered by role then name; filters (GET parameters, combined): `role`, `department`, `state` (account state), `q` (name, student ID, email).
 - Buttons: **Add admin** (`console:user_create`, opens SA-03 empty) · row → A-05 (students) or SA-03 (admins).
 - R: User.
 
 ### SA-03 Add / edit user
 `console:user_create`, `console:user_edit` · `console/user_form.html`
 
-- Shows: name, email, phone, role, department (admins), account state.
-- Buttons: **Save** · **Suspend / Reactivate** · **Delete** (soft; confirmation dialog).
-- W: User. VR-12.
+- **Add admin** (`UserCreateForm`): full name, email (`@northsouth.edu`, VR-13), phone, role (Dept admin or Super admin), department (required for a Dept admin only), account state (Active or Suspended), temporary password and confirmation (Django's password validators). The new admin changes the password on Profile; no forced change (D3).
+- **Edit** (`UserEditForm`): an admin's full name, email, phone, role (Dept admin or Super admin) and department; a student's full name, email, student ID and phone (the role stays Student). The password and the account state are not edited here. A Super Admin cannot change their own role.
+- Buttons: **Save** · **Cancel**; when editing, also **Suspend / Reactivate** and **Delete** (`console/account_actions.html`, as on A-05; soft delete with a `<details>` confirmation). None of these appear on the Super Admin's own account (`can_manage_account()`).
+- W: User. VR-11, VR-12, VR-13.

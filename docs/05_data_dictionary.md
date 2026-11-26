@@ -21,21 +21,27 @@ Source of truth for names. Code, templates and diagrams must match exactly.
 ```
 unifix/                 Django project settings and root urls
 accounts/               User model, login, register, profile, user records
-accounts/permissions.py Role mixins and decorators, and complaint access helpers `get_complaint_for_user()`
-                        and `has_full_view()` (the one place for permission checks)
+accounts/permissions.py Role mixins and decorators, complaint access helpers `get_complaint_for_user()`
+                        and `has_full_view()`, and `can_manage_account()` (Sprint 4); the one place for
+                        permission checks
 complaints/             Models: Department, Category, Complaint, Attachment, ComplaintUpdate, Support, Rating;
-                        student-facing views (URL namespace `student`)
+                        student-facing views (URL namespace `student`); `complaints/forms.py` (S-02 forms;
+                        `ReopenForm` and `RateForm` for S-04, Sprint 4)
 complaints/management/commands/seed_demo.py
                         Demo data command (`python manage.py seed_demo`)
 notifications/          Notification model, list and mark-all-read views (`views.py`, `urls.py`),
                         `context_processors.py` (`unread_count`: the bell count on every page)
 console/                Admin-side views (dashboard, queue, actions, students, users, reports);
-                        `console/forms.py` (action forms: verify, reject, start work, resolve, note)
+                        `console/forms.py` (action forms: verify, reject, start work, resolve, note, reassign;
+                        `UserCreateForm` and `UserEditForm` for SA-03)
 templates/              base.html, 403.html, 404.html, partials/, accounts/, student/, console/, notifications/
 templates/partials/     topbar.html, sidebar.html, messages.html, status_badge.html, avatar.html
 templates/console/      dashboard.html, queue.html, complaint_detail.html, action_fields.html (fields and
                         errors of one A-03 inline form); A-03 reuses student/attachment_list.html
-                        with `url_name="console:attachment"`
+                        with `url_name="console:attachment"`. Sprint 4: dashboard_table.html (one A-01
+                        complaint table), student_list.html, student_detail.html, user_list.html,
+                        user_form.html, account_actions.html (Suspend / Reactivate / Delete buttons, shared
+                        by A-05 and SA-03)
 static/css/unifix.css   Single stylesheet (design tokens at the top)
 static/js/unifix.js     Small helpers only (form toggles, file previews, charts)
 static/img/nsu_logo.png NSU logo shown in the top bar
@@ -51,11 +57,11 @@ docs/screenshots/       Screenshots of built pages with seed data (public/, stud
 
 Login uses email: `USERNAME_FIELD = "email"`, `REQUIRED_FIELDS = ["full_name"]`. The inherited `username`, `first_name` and `last_name` are removed (set to `None` on the model; `full_name` replaces them), so a custom `UserManager` creates users by email.
 
-Authentication uses Django's `AllowAllUsersModelBackend`; the login form's `confirm_login_allowed()` rejects suspended and deleted accounts with "Account inactive" (VR-11).
+Authentication uses Django's `AllowAllUsersModelBackend`; the login form's `confirm_login_allowed()` rejects suspended and deleted accounts with "Account inactive" (VR-11). Because that backend still loads an inactive user from the session, `role_required()` in `accounts/permissions.py` (behind every signed-in view) signs such a user out on their **next request** and sends them to the login page with "Account inactive" (VR-11, TC-07, TC-97).
 
 | Field | Type | Rules |
 |---|---|---|
-| `email` | EmailField | Unique; login identifier; students must use `@northsouth.edu` |
+| `email` | EmailField | Unique; login identifier. Every account created in the app uses `@northsouth.edu` (VR-13): students at registration (also checked in `clean()`), admins on SA-03 (checked by the SA-03 forms). The Django admin and `createsuperuser` are not checked (`07`) |
 | `full_name` | CharField(120) | Required |
 | `student_id` | CharField(20), null | Students only; unique when present; stored as NULL (not "") when empty (`null=True, blank=True, unique=True`) |
 | `phone` | CharField(20) | Optional |
@@ -68,6 +74,7 @@ Authentication uses Django's `AllowAllUsersModelBackend`; the login form's `conf
 | `date_joined` | DateTime (built-in) | Auto |
 
 Methods: `is_student()`, `is_dept_admin()`, `is_super_admin()`, `can_view_complaint(complaint)`, `can_act_on_complaint(complaint)`, `suspend()`, `reactivate()`, `soft_delete()`.
+Account state methods (C-12, Sprint 4) each check the starting state and raise `ValidationError` otherwise: `suspend()` active → suspended; `reactivate()` suspended → active; `soft_delete()` active or suspended → deleted. A deleted account is final in the console (no Reactivate); only the Django admin can change it back (`07`). Who may call them (VR-12) is checked by `can_manage_account(actor, user)` in `accounts/permissions.py`: `True` only when the actor is the Super Admin and `user` is not the actor's own account, so a Super Admin cannot suspend, delete or change the role of their own account.
 Property: `avatar_kind`: `male`, `female` or `neutral` (for `other` and `prefer_not_to_say`). Templates show it only for the signed-in user's own avatar; everyone else is shown as `neutral` (VR-16).
 `can_act_on_complaint(complaint)` is `True` for a Dept Admin of the complaint's department and for the Super Admin (any department); otherwise `False` (VR-02, C-13).
 `can_view_complaint(complaint)` is `True` for the reporter, a supporter (limited view, VR-01), a Dept Admin of the complaint's department (VR-02) and the Super Admin; otherwise `False`. Which view a student gets (full or limited) is decided by whether they are the reporter.
@@ -105,6 +112,7 @@ Property: `avatar_kind`: `male`, `female` or `neutral` (for `other` and `prefer_
 | `room` | CharField(30) | Optional; room label only, without the building (e.g. `512`, `L3`). Pages show building label + room ("NAC 512"); reports group locations by building + room. |
 | `status` | CharField choices | See `03_workflow.md` §1 |
 | `priority` | CharField choices, null | `low`, `medium`, `high`; set on verify |
+| `reject_reason` | CharField choices, blank | `duplicate` (Duplicate), `invalid` (Invalid), `out_of_scope` (Out of scope), `other` (Other); blank by default; set by `reject()` (FB-17, CR-16). Choices class `Complaint.RejectReason` |
 | `due_date` | DateField, null | Set on verify; must be after today |
 | `is_anonymous` | Boolean | Default `False`; reserved for OP-01 |
 | `reopen_count` | PositiveSmallInteger | Default 0 |
@@ -112,14 +120,16 @@ Property: `avatar_kind`: `male`, `female` or `neutral` (for `other` and `prefer_
 | `verified_at`, `resolved_at`, `closed_at` | DateTime, null | Set by actions |
 
 Methods (each validates the transition, writes `ComplaintUpdate`, sends notifications, in one transaction; errors are `ValidationError`s with a message for the user):
-`start_review(actor)`, `verify(actor, priority, due_date)`, `reject(actor, reason)`, `start_work(actor, note="")`, `resolve(actor, note, proof_file=None)`, `confirm(student)`, `reopen(student, reason)`, `withdraw(student)`, `reassign(actor, department, reason)`, `add_note(actor, note, is_internal)`, `support(student)`, `rate(student, stars, comment="")`.
-Sprint 3 builds `start_review`, `verify`, `reject`, `start_work`, `resolve`, `withdraw` and `add_note`; Sprint 4 builds `confirm`, `reopen`, `reassign` and `rate`.
+`start_review(actor)`, `verify(actor, priority, due_date)`, `reject(actor, reason, details="")`, `start_work(actor, note="")`, `resolve(actor, note, proof_file=None)`, `confirm(student)`, `reopen(student, reason)`, `withdraw(student)`, `reassign(actor, department, reason)`, `add_note(actor, note, is_internal)`, `support(student)`, `rate(student, stars, comment="")`.
+Sprint 3 builds `start_review`, `verify`, `reject`, `start_work`, `resolve`, `withdraw` and `add_note`; Sprint 4 builds `confirm`, `reopen`, `reassign` and `rate`, and changes `reject()` to take a reason from the list (CR-16).
+Sprint 4 rules: `reject()`: `reason` is a `RejectReason` value (VR-04); `details` is optional but required for `other`; stores `reject_reason=reason` and `ComplaintUpdate.note=details`. `confirm()`: the reporter, from `resolved`, at any time (also after the reopen window). `reopen()`: the reporter, from `resolved` while `can_reopen` (VR-06), with a reason (VR-04); `reopen_count` + 1; `resolved_at` is kept. `rate()`: the reporter, only when `closed`, once (VR-10); `stars` 1–5, `comment` optional; writes a `Rating` row only (no `ComplaintUpdate`). `reassign()`: the Super Admin only (VR-12), from `submitted` or `under_review`, to an active department other than the current one, with a reason; the category is not changed; status becomes `submitted`.
 `resolve()`: `proof_file` is one image (JPG, JPEG, PNG or WEBP; 15 MB; real type checked as in VR-07), stored as `Attachment(kind=proof_of_fix)`; the file is deleted again if the transaction fails. `add_note()`: open statuses and `resolved` only (`03` §2).
-Class constants: `OPEN_STATUSES` (`03` §1); `ALLOWED_FROM` (action slug → statuses it may start from, `03` §2, VR-03: `start_review` submitted; `verify`, `reject` under_review; `start_work` verified, reopened; `resolve` in_progress; `withdraw` submitted); `NOTE_STATUSES` (open statuses + `resolved`).
+Class constants: `OPEN_STATUSES` (`03` §1); `ALLOWED_FROM` (action slug → statuses it may start from, `03` §2, VR-03: `start_review` submitted; `verify`, `reject` under_review; `start_work` verified, reopened; `resolve` in_progress; `withdraw` submitted; `confirm`, `reopen` resolved; `reassign` submitted, under_review); `NOTE_STATUSES` (open statuses + `resolved`).
 `department_admins()` (method): active Dept Admins of the complaint's department, the recipients of department notifications. Notification messages are listed in `03` §4.
+`student_actions(user)` (method, Sprint 4): the S-01 and S-04 buttons for the reporter, each a dict `{"slug", "label", "enabled", "hint"}`: on `resolved`, `confirm` (always enabled) and `reopen` (disabled after the window, hint "Reopen window ended <date>"); on `closed` without a rating, `rate`. Empty list for anyone else, for other statuses, and once rated.
 `allowed_actions(user)` (method): the five C-05 buttons in order (`start_review`, `verify`, `reject`, `start_work`, `resolve`), each a dict `{"slug", "label", "enabled", "hint"}`; `hint` is empty when enabled, otherwise "Done", "Available after <step>" or "Not available: complaint is <status>". Empty list for users who cannot act on the complaint (`can_act_on_complaint`). `can_add_note(user)` (method): `can_act_on_complaint` and the status allows notes.
 Class methods: `submit(reporter, category, building, room, title, description, files)` creates the complaint, its `Attachment` rows, `ComplaintUpdate(action=submitted)` and the Dept Admin notifications in one transaction (C-02, C-04; checks VR-08); `find_duplicates(category, building, room)` returns open matches (`03` §6).
-Properties: `is_overdue`, `can_reopen`, `support_count`, `affected_count`, `is_open` (status in the open list, `03` §1), `location` (building label + room, e.g. "NAC 512"), `status_badge_class` (e.g. `badge-under-review`, used by `partials/status_badge.html`).
+Properties: `is_overdue`, `can_reopen`, `reopen_deadline` (Sprint 4: Dhaka date of `resolved_at` + 7 days, `None` before resolving; used by `can_reopen`, the Resolved notification and the Reopen hint), `support_count`, `affected_count`, `is_open` (status in the open list, `03` §1), `location` (building label + room, e.g. "NAC 512"), `status_badge_class` (e.g. `badge-under-review`, used by `partials/status_badge.html`).
 
 **Action mapping** (one row per button; names must match across layers):
 
@@ -179,8 +189,8 @@ Property: `is_image` (shown as a thumbnail; other files as a link). Proof-of-fix
 
 | Field | Type | Rules |
 |---|---|---|
-| `complaint` | OneToOne → Complaint | Only when `closed` (VR-10) |
-| `student` | FK → User | Must be the reporter |
+| `complaint` | OneToOne → Complaint | Only when `closed` (VR-10); reverse name `rating` |
+| `student` | FK → User | Must be the reporter; reverse name `ratings` |
 | `stars` | PositiveSmallInteger | 1–5 |
 | `comment` | TextField, blank | |
 | `created_at` | DateTime | Auto |
@@ -243,6 +253,8 @@ The Django admin panel stays at `/django-admin/` to avoid confusion with the con
 | withdrawn | `badge-withdrawn` | Grey outline |
 | overdue (flag) | `flag-overdue` | Red text |
 
+Account state badges (Sprint 4: A-04, A-05, SA-02), used as `badge-{{ account_state }}`: `badge-active` (green, as closed), `badge-suspended` (red, as rejected), `badge-deleted` (grey outline, as withdrawn).
+
 Priority text: `pri-high` (red), `pri-medium` (amber), `pri-low` (muted grey).
 
 **Component classes** (in `unifix.css`; mockup HTML uses shorter draft names):
@@ -259,6 +271,7 @@ Priority text: `pri-high` (red), `pri-medium` (amber), `pri-low` (muted grey).
 | Text | `text-muted`, `text-mono` |
 | Page structure (Sprint 2) | `page-head` (title + main button), `section` (top spacing), `card-wide`, `card-head`, `table-scroll` (tables scroll inside the card), `list-item` |
 | Complaint pages (Sprint 2) | `steps` (S-02 progress), `match` (duplicate summary), `readonly-value`, `file-list` (chosen files), `next-steps`, `filters` (S-03), `details` (S-04 facts), `description`, `file-grid` (S-04 files), `timeline`, `timeline-note` |
+| Sprint 4 | `card-link` (A-01 stat card that links to A-02), `page-actions` (buttons beside a page title: S-04, A-05), `item-actions` (buttons under an S-01 list item), `form-card` (SA-03 form width), `field-label` (label of a field group, e.g. the stars), `rating-input` (S-04 1–5 stars as radio buttons styled as buttons), `badge-active`, `badge-suspended`, `badge-deleted` |
 | Console and notifications (Sprint 3) | `action-bar` (A-03 buttons), `action` (one button with its hint), `action-form` (one `<details>` inline form; also S-04 Withdraw), `action-hint` (why a button is disabled), `reporter-card`, `reporter-card-person` (avatar + name), `link-disabled` (a link to a page from a later sprint), `row-overdue` (A-02 row), `filter-check` (checkbox in `filters`), `timeline-internal` (internal note), `notification-unread`, `bell-dot` (gold unread dot), `avatar` (now an `<img>` of the SVG avatar) |
 
 ## 6. Design Tokens (top of `unifix.css`)
@@ -295,4 +308,6 @@ No animations, gradients or shadows beyond a 1 px card shadow. IEEE blue `#137AA
 
 Demo accounts: one Super Admin, one Dept Admin per department, about 10 students, and complaints in every status (including overdue and reopened examples).
 
-`seed_demo` grows by sprint: Sprint 1 seeds departments, categories and accounts; Sprint 2 adds complaints in every status, with supporters, history rows, notifications and small generated sample files, all dated relative to the day the command runs (so overdue examples stay overdue). Until the Sprint 3 action methods exist, the seed writes these rows directly to match `03` §4; from Sprint 3 it calls the real methods (`start_review`, `verify`, `reject`, `start_work`, `resolve`, `withdraw`, `add_note`). Confirm and reopen steps keep the direct writes until `confirm()` and `reopen()` are built in Sprint 4. Each step runs with the clock set to the step's time (`clock_at()` in the command), so every time stamp, notification and "reopen by" date matches; the resolved projector complaint (NAC 512) has a proof-of-fix photo. Running the command again adds nothing.
+`seed_demo` grows by sprint: Sprint 1 seeds departments, categories and accounts; Sprint 2 adds complaints in every status, with supporters, history rows, notifications and small generated sample files, all dated relative to the day the command runs (so overdue examples stay overdue). Until the Sprint 3 action methods exist, the seed writes these rows directly to match `03` §4; from Sprint 3 it calls the real methods (`start_review`, `verify`, `reject`, `start_work`, `resolve`, `withdraw`, `add_note`), and from Sprint 4 also `confirm()` and `reopen()`, so no direct writes remain. Each step runs with the clock set to the step's time (`clock_at()` in the command), so every time stamp, notification and "reopen by" date matches; the resolved projector complaint (NAC 512) has a proof-of-fix photo. Running the command again adds nothing.
+
+Sprint 4 (CR-16): the original timeline is placed `TIMELINE_OFFSET_DAYS` (4) days further back (every "days ago" + 4, every due date − 4), so a fresh seed shows the data four days after those events, as the final mockups do. Then, on the day the command runs: Rafiq Hasan's existing notifications are marked read (as if he had pressed Mark all as read); **UF-0012** gets Start review by the IT Services admin; **UF-0013** is rated 4 stars by its reporter ("Fixed the same day. Thank you."); **Arif Mahmud** is suspended with `suspend()`; **UF-0003** is verified by the Facilities admin (Medium, due today + 2). The litter complaint is rejected as `invalid`, with its sentence as the details.

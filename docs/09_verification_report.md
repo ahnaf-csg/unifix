@@ -92,6 +92,25 @@ Purpose: confirm that requirements, workflow, screens, data dictionary, diagrams
 | I-66 | A-01 cards "New" and "Resolved this week" had no definition | Medium | New = `submitted`; Resolved this week = `resolved_at` in the last 7 days (`02` §4) | 02 |
 | I-67 | A-04 "complaints count" did not say whose complaints a Dept Admin counts | Low | Counts cover the viewer's scope: own department for a Dept Admin (VR-02) | 04 |
 | I-68 | `02` §4 trend charts were "(line)", which CSS bars cannot draw without JavaScript | Low | Trend charts are columns (CR-15) | 02 |
+| I-69 | `03` §4 had no notification messages for Confirm fix, Reopen, Reassign and Rate; the seed used its own wording | Medium | Messages and events defined (CR-16) | 03, 07 |
+| I-70 | `03` §4 had no Reactivate row; the Reject row and message did not carry the reason list (FB-17) | Low | Reactivate row; Reject writes `reject_reason`, history note = details; message "<Reason label>[: details]" | 03 |
+| I-71 | C-10 and C-17 were still "(Keep in view)" though both are core; so were `03` §1 `withdrawn` and the Withdraw and Student rating rows of `07` Keep in View | Low | Tags and rows removed; decision recorded | 02, 03, 07 |
+| I-72 | `07` said C-18 reuses `?q=` in Sprint 4 (two rows); the top bar and sidebar still say search and reports arrive in Sprint 4 | Low | Sprint 5 in `07`; template texts fixed in the Sprint 4 build | 07, templates |
+| I-73 | `04` S-04 and mockup README check #10 limited Confirm fix to the 7-day window, contradicting D4 | Medium | Confirm fix at any time; Reopen disabled after the window with "Reopen window ended <date>" | 04, `mockups/final/README.md` |
+| I-74 | `05` did not say that a user suspended or deleted while signed in is signed out on the next request (built in Sprint 1, TC-07) | Low | Documented: `role_required()` in `accounts/permissions.py`; TC-97 tests it from the console | 05, 07 |
+| I-75 | SA-03 (`04`, US-26 AC2, mockup 09) had no password fields, though an added admin needs one (D3); editing a student from A-05 had no field list | Medium | Add admin with a temporary password twice; separate field lists for editing an admin and a student | 04, 11 |
+| I-76 | Mockup 09 required `@northsouth.edu` for admins citing VR-13, which covered student registration only; `User.clean()` checks students only | Medium | VR-13 extended to every account created in the app; Django admin and `createsuperuser` unchanged | 02, 05, 07 |
+| I-77 | Mockup 04 named the reject fields `reason_code` and `reason_details`, unlike `reject(actor, reason, details)` | Low | Form fields `reason` and `details` | 04, 07, `mockups/final/README.md` |
+| I-78 | Mockups showed rule IDs (VR-06, VR-10, VR-02, VR-11, VR-13, FB-17) in text users see; built pages never do | Low | No rule IDs in page text | 07, `mockups/final/README.md` |
+| I-79 | The mockups show the seed four days after it ran, with the Sprint 4 additions on the viewing day, and Rafiq's older notifications read (bell 1); a fresh seed differed (Super Admin A-01 overdue and due-soon rows, "reopen by" dates, bell 16) | Medium | Seed timeline offset `TIMELINE_OFFSET_DAYS` (4); Rafiq's older notifications marked read before the additions | 05, 07, `mockups/final/README.md` |
+| I-80 | A-05 did not say what a Dept Admin sees: which students, and whose complaints, supports and ratings | Medium | Students who filed in the department only (others 404); everything in the department's scope (VR-02) | 04 |
+| I-81 | Nothing said what S-04 shows once a complaint is rated; S-01 still had the staged "Rate … in Sprint 4" line | Low | "Your rating: <n> ★" and the comment, no buttons; S-01 stages updated | 04, 07 |
+| I-82 | No CSS classes for account states; the mockups reused status badge classes | Low | `badge-active`, `badge-suspended`, `badge-deleted` | 05, 07 |
+| I-83 | The A-01 "Resolved this week" card (resolved in the last 7 days, any status) opened `?status=resolved`, a different set; "Due in next 3 days" and "Most supported" were defined only in the mockup README | Medium | A-02 `resolved=week` filter, card opens `?status=all&resolved=week`; definitions in `02` §4 and `04` A-01 | 02, 04, 07 |
+| I-84 | TC-49 assumes every seed notification has a history row at the same time; Rate writes a `Rating` row and no history | Low | TC-49 also accepts the rating's time (Sprint 4 build) | 10 |
+| I-85 | `05` `ALLOWED_FROM` listed only the Sprint 3 actions; `Rating` is in `05` but not built yet | Low | `confirm`, `reopen`, `reassign` added; `Rating` built with migration `complaints/0003` | 05 |
+| I-86 | Reassign notifies the reporter and the new department's admins, so the complaint silently leaves the old department's queue (as Withdraw did before I-60) | Low | Kept in view | 07 |
+| I-87 | `08` still listed `v0.4-sprint3` as planned; `CHANGELOG.md` kept Sprint 3 under Unreleased after the tag; no rule for a tag outside `main` or for running old versions | Low | Version table, CHANGELOG section, tag and old-version rules | 07, 08, CHANGELOG.md, CLAUDE.md, CONTRIBUTING.md |
 
 ## 3. Traceability Matrix
 
@@ -118,7 +137,7 @@ Purpose: confirm that requirements, workflow, screens, data dictionary, diagrams
 
 ## 4. Remaining Open Items (decided later, not inconsistencies)
 
-- Keep-in-view items in `07_decision_log.md` (Super Admin fallback, soft delete, withdraw, rating, charts, search extension, header spacing and layout density, logic gaps from hands-on testing, supporter notifications, due date after reopen, admin file access, Super Admin acting on another department, login protection).
+- Keep-in-view items in `07_decision_log.md` (Super Admin fallback, soft delete, charts, search extension, header spacing and layout density, logic gaps from hands-on testing, supporter notifications, due date after reopen, admin file access, Super Admin acting on another department, reassign and the category, reassign and the old department, suspension date, top bar at 700–960 px, login protection).
 - Mockups (CR-03) are done: every screen has a screenshot or a mockup, indexed in `mockups/final/README.md` (CR-15). The four first drafts (`mockups/s01`, `s02`, `a03`, `sa01`) are kept as superseded history. V-10 re-checked for every final mockup: only the buttons the rules allow for the shown status and role, and no gender on admin pages (VR-16).
 - Sprint dates depend on semester deadlines.
 - The submitted proposal (v2 PDF) predates these decisions and is superseded by this documentation set.

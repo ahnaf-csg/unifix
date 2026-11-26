@@ -11,7 +11,7 @@
 1. **Access.** A user logs in on the Student or Staff tab; the system checks `account_state` (suspended or deleted accounts are blocked), refuses a tab that does not match the role (VR-15), and opens the home page for the user's role.
 2. **Report.** The student first chooses the category and location (form step 1). The system searches for open complaints with the same category and location (§6) before any details or files are entered.
 3. **Duplicate branch.** If one exists, the student can support it ("Me too") instead of submitting. Otherwise the student enters the title, description and files (step 2); the system validates them and creates a complaint `UF-xxxx`, routed to the category's department, and that department's admins are notified.
-4. **Review.** The complaint appears in the department queue. An admin starts review and decides whether it is valid: invalid complaints are rejected with a reason; valid ones are verified with a priority and due date.
+4. **Review.** The complaint appears in the department queue. An admin starts review and decides whether it is valid: invalid complaints are rejected with a reason from a list (Duplicate, Invalid, Out of scope, Other) and optional details; valid ones are verified with a priority and due date.
 5. **Work.** The admin starts work and marks the complaint resolved with a note and optional proof photo. The student is notified at each step; overdue complaints are flagged on dashboards.
 6. **Confirmation.** The student confirms the fix (Closed) or reopens it within 7 days, which returns it to the admin for more work.
 7. **Feedback.** After closing, the student rates the resolution; ratings and timings feed the department dashboard and the Super Admin reports.
@@ -30,7 +30,7 @@
 | `resolved` | Resolved | Fixed; waiting for the student to confirm |
 | `closed` | Closed | Student confirmed the fix (final) |
 | `reopened` | Reopened | Student reported the issue persists; waiting for work to restart |
-| `withdrawn` | Withdrawn | Student cancelled before review (final). *Keep in view* |
+| `withdrawn` | Withdrawn | Student cancelled before review (final) |
 
 Open statuses: `submitted`, `under_review`, `verified`, `in_progress`, `reopened`.
 
@@ -42,10 +42,10 @@ Open statuses: `submitted`, `under_review`, `verified`, `in_progress`, `reopened
 | Withdraw | `submitted` | `withdrawn` | Reporter | – |
 | Start review | `submitted` | `under_review` | Dept Admin, Super Admin | – |
 | Verify | `under_review` | `verified` | Dept Admin, Super Admin | Priority, due date |
-| Reject | `under_review` | `rejected` | Dept Admin, Super Admin | Reason |
+| Reject | `under_review` | `rejected` | Dept Admin, Super Admin | Reason from the list `duplicate`, `invalid`, `out_of_scope`, `other`; optional details, required for `other` (FB-17, CR-16) |
 | Start work | `verified`, `reopened` | `in_progress` | Dept Admin, Super Admin | Optional note |
 | Mark resolved | `in_progress` | `resolved` | Dept Admin, Super Admin | Note; optional proof photo |
-| Confirm fix | `resolved` | `closed` | Reporter | – |
+| Confirm fix | `resolved` (at any time) | `closed` | Reporter | – |
 | Reopen | `resolved` (within 7 days) | `reopened` | Reporter | Reason |
 | Reassign | `submitted`, `under_review` | `submitted` (new department) | Super Admin | New department, reason |
 | Add note | any open status, or `resolved` | (unchanged) | Dept Admin, Super Admin | Note, public or internal |
@@ -80,14 +80,18 @@ Every action runs one model method (see `05_data_dictionary.md`), which writes t
 
 **Notification messages** (`Notification.message`, at most 255 characters):
 
-| Action | Message |
-|---|---|
-| Submit | "New complaint UF-xxxx: <title>" |
-| Start review, Verify, Start work | "UF-xxxx is now <status>" |
-| Reject | "UF-xxxx was rejected: <reason>" (the reason is shortened with "…" to fit) |
-| Mark resolved | "UF-xxxx was resolved. Please confirm or reopen by <date>" (date = Dhaka date of `resolved_at` + 7 days, e.g. "3 Nov 2026") |
-| Withdraw | "UF-xxxx was withdrawn by the student" |
-| Add note (public) | "New note on UF-xxxx" |
+| Action | Message | Event |
+|---|---|---|
+| Submit | "New complaint UF-xxxx: <title>" | `new_complaint` |
+| Start review, Verify, Start work | "UF-xxxx is now <status>" | `status_changed` |
+| Reject | "UF-xxxx was rejected: <reason label>", or with details "UF-xxxx was rejected: <reason label>: <details>" (the details are shortened with "…" to fit; Sprint 4, CR-16) | `status_changed` |
+| Mark resolved | "UF-xxxx was resolved. Please confirm or reopen by <date>" (date = `reopen_deadline`: Dhaka date of `resolved_at` + 7 days, e.g. "3 Nov 2026") | `status_changed` |
+| Withdraw | "UF-xxxx was withdrawn by the student" | `status_changed` |
+| Add note (public) | "New note on UF-xxxx" | `note_added` |
+| Confirm fix | "UF-xxxx was closed by the student" | `status_changed` |
+| Reopen | "UF-xxxx was reopened by the student: <reason>" (the reason is shortened with "…" to fit) | `reopened` |
+| Reassign | To the reporter: "UF-xxxx was moved to <new department>"; to the new department's admins: "Reassigned complaint UF-xxxx: <title>" | `reassigned` |
+| Rate | "UF-xxxx was rated <stars>/5" | `rated` |
 
 | Button | `Complaint` changes | Other records created | Notified |
 |---|---|---|---|
@@ -96,7 +100,7 @@ Every action runs one model method (see `05_data_dictionary.md`), which writes t
 | Withdraw | `status=withdrawn` | `ComplaintUpdate(action=withdraw)` | Dept Admins |
 | Start review | `status=under_review` | `ComplaintUpdate(action=start_review)` | Reporter |
 | Verify | `status=verified`, `priority`, `due_date`, `verified_at=now` | `ComplaintUpdate(action=verify)` | Reporter |
-| Reject | `status=rejected` | `ComplaintUpdate(action=reject, note=reason)` | Reporter |
+| Reject | `status=rejected`, `reject_reason=reason` | `ComplaintUpdate(action=reject, note=details)` | Reporter |
 | Start work | `status=in_progress` | `ComplaintUpdate(action=start_work)` | Reporter |
 | Mark resolved | `status=resolved`, `resolved_at=now` | `ComplaintUpdate(action=resolve, note)`; optional `Attachment(kind=proof_of_fix)` | Reporter |
 | Confirm fix | `status=closed`, `closed_at=now` | `ComplaintUpdate(action=close)` | Dept Admins |
@@ -105,6 +109,7 @@ Every action runs one model method (see `05_data_dictionary.md`), which writes t
 | Add note | `updated_at=now` | `ComplaintUpdate(action=note, is_internal)` | Reporter (public notes only) |
 | Rate | – | `Rating` row | Dept Admins |
 | Suspend user | `User.account_state=suspended`, `is_active=False` | – | – |
+| Reactivate user | `User.account_state=active`, `is_active=True` (from `suspended` only; deleted accounts are final in the console) | – | – |
 | Delete user (soft) | `User.account_state=deleted`, `is_active=False` | – | – |
 
 ## 5. Computed (Not Stored)

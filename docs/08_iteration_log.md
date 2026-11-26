@@ -22,7 +22,8 @@ Tracks feedback and the changes it causes, iteration by iteration, so each phase
 | v0.1.4 | Planning v1.4 | Oct 2026 | Sprint 1 pre-build doc fixes (CR-09) |
 | v0.2-sprint1 | Sprint 1 | Oct 2026 | Setup, accounts, roles, login/register, profile, Django admin, seed |
 | v0.3-sprint2 | Sprint 2 | Oct 2026 | Complaint submission and student pages |
-| v0.4-sprint3 | Sprint 3 | planned | Admin console and full lifecycle |
+| v0.4-sprint3 | Sprint 3 | Oct 2026 | Admin console and full lifecycle |
+| update-1-release | Update 1 presentation | Oct 2026 | `v0.3-sprint2` plus the A-01 shell, CHANGELOG and walkthrough for the presentation; tag on the `update-1` branch, not merged into `main` (one-off exception, `07`) |
 | v0.5-sprint4 | Sprint 4 | planned | Remaining core features |
 | v1.0 | Final release | planned | Tested, documented, demo-ready |
 
@@ -48,6 +49,7 @@ Tracks feedback and the changes it causes, iteration by iteration, so each phase
 | FB-16 | Oct 2026 | Team (Sprint 3 planning) | Protect the login page against repeated guessing (reCAPTCHA checkbox first; fallback: lock login for a few minutes after 5 failed attempts) | – (keep in view in `07`; no code this sprint) |
 | FB-17 | Oct 2026 | Team (Sprint 3 build) | Sprint 4 idea: Reject reason as a dropdown (Duplicate, Invalid, Out of scope, Other) with optional details, so notifications read cleanly and reports can count reasons | CR-15 (accepted for Sprint 4) |
 | FB-18 | Oct 2026 | Team (Sprint 3 build) | Students may miss in-app notifications; send email copies of key ones (Resolved, Rejected) | – (logged as optional feature OP-11) |
+| FB-19 | Nov 2026 | Team (Sprint 4 planning) | The top bar wraps to two rows at about 700–960 px | – (keep in view in `07`; Sprint 5 polish pass) |
 
 ## 4. Change Requests
 
@@ -67,6 +69,7 @@ Tracks feedback and the changes it causes, iteration by iteration, so each phase
 | CR-12 | FB-12 | Sprint 2 pre-build doc fixes (`09` I-36 to I-52) and decisions (`07`): two-step S-02, `submit()`, limited view fields and actor naming, 5-file limit, private files via `student:attachment`, `Notification` now, seed plan | C-02, C-03, C-06, VR-01, VR-07, VR-09, NFR-03, S-01 to S-04, `Complaint.submit()`, `tracking_id`, `location`, `status_badge_class`, `Attachment.file`, `03` §0, §4, §6, `05` §3, §4, §7, `06` §4 | Done (Sprint 2) |
 | CR-13 | FB-14 | Optional gender at registration and on the profile: `User.gender` (`male`, `female`, `other`, `prefer_not_to_say` by default), `User.avatar_kind`, three SVG avatars (`static/img/avatars/`), `partials/avatar.html`. Gender-based avatars only for the user themselves; everyone else sees the neutral avatar (VR-16). Extends C-01 and C-15 | C-01, C-15, VR-16, P-02, S-06, A-03, top bar (`04` Layout), `User` (`05` §3), `06` §2–3, `diagrams/er_diagram.*` | Accepted (Sprint 3) |
 | CR-14 | FB-15 | NSU Navy `#002f6c` top bar and sidebar with white text, logo on a white tile, light blue-grey subtitle; NSU Gold `#FEC937` as an accent only; IEEE blue not used; badge colours unchanged. Replaces CR-11's white top bar | `04` Layout, P-01, `05` §6 tokens, `unifix.css` | Accepted (Sprint 3) |
+| CR-16 | FB-17, Sprint 4 scope | Sprint 4 doc-first changes: `Complaint.reject_reason` and the reason list with optional details (D1); reassign keeps the category (D2); SA-03 temporary password (D3); Confirm fix at any time, Reopen disabled after 7 days with a hint (D4); notification messages for Confirm, Reopen, Reassign, Rate; Reactivate row; `student_actions()`, `reopen_deadline`, `can_manage_account()`, account state rules; A-01 definitions and the A-02 `resolved=week` filter; A-04/A-05 scope; SA-02/SA-03 fields; VR-13 for every in-app account; account state badges; seed offset and additions; fixes I-69 to I-87 | C-09, C-10, C-12, C-13, C-14, C-17, VR-04, VR-06, VR-10 to VR-13, S-01, S-04, A-01 to A-05, SA-02, SA-03, `Complaint.reject_reason`, `03` §1, §2, §4, `05` §2, §3, §5, §7, `06` §2, `diagrams/er_diagram.*` | Accepted (Sprint 4) |
 | CR-15 | FB-03, FB-17 | Final mockups of every page and state not built yet (`mockups/final/`, real chrome, seed data, `mockup.css`), indexed with the real screenshots; charts as plain CSS bars (horizontal for counts and times, columns for trends; no JavaScript); FB-17 Reject reason list (Duplicate, Invalid, Out of scope, Other, optional details) accepted for Sprint 4, model change in the Sprint 4 doc-first commit; Sprint 4/5 split; A-01 metric definitions; mockup seed additions for Sprint 4 | `00`, `01` §2, `02` §4, `04` (A-01, A-03, A-04, SA-01, search), `07`, `09`, `11`, `mockups/final/` | Accepted (before Sprint 4) |
 
 ## 5. Iteration Template
@@ -112,6 +115,15 @@ Foundation touched (03/05)? yes, 03 §2, §4 and 05 §1–7 → ER diagram (`Use
 Built / changed: `User.gender` (migration `accounts/0002`), `avatar_kind`, `can_act_on_complaint()`, three SVG avatars; NSU Navy chrome and tokens; workflow methods `start_review`, `verify`, `reject`, `start_work`, `resolve` (optional proof photo), `withdraw`, `add_note`, with `allowed_actions(user)` and `can_add_note()`; A-02 queue with filters, search and sort; A-03 detail with action bar, inline `<details>` forms, Add note, reporter card and grouped history; `console:attachment` sharing `send_attachment()`; S-05/A-06 notifications, mark all read, bell count (context processor), S-01 latest notifications; S-04 Withdraw; `seed_demo` on the real methods (clock set to each step's time); 21 tests (TC-62 to TC-82, 82 in total); screenshots retaken with the navy chrome
 Carried over to next iteration: Sprint 4 scope (`01`): `confirm()`, `reopen()`, `reassign()`, `rate()` and their buttons (the seed's confirm and reopen steps then switch to the methods); A-01 dashboard content; A-04/A-05 student records (the A-03 reporter-card link is disabled until then); SA-01 to SA-03; top-bar search (C-18). Sprint 4 ideas: FB-17 (Reject reason dropdown). Keep in view: FB-16 (login protection), OP-11 (email copies)
 Retrospective: To be written after the first full draft.
+
+### Iteration 4 (v0.5-sprint4): Nov 2026
+Goal: every workflow action and the user records: confirm, reopen, rate, reassign, reject reasons, A-01 cards and tables, A-04, A-05, SA-02, SA-03.
+Feedback received: Update 1 (`update-1-release`) was presented with no instructor feedback. FB-17 (Reject reason list, accepted in CR-15); FB-19 (top bar wraps at 700–960 px, kept in view).
+Change requests: CR-16 (doc-first commit before coding)
+Foundation touched (03/05)? yes, 03 §1, §2, §4 and 05 §2, §3, §5, §7 → ER diagram (`reject_reason`) and class blueprint enumerations (RejectReason) updated
+Built / changed: (filled in at the handover)
+Carried over to next iteration: (filled in at the handover)
+Retrospective: (placeholder, written after the sprint review)
 
 ## 7. Suggested GitHub Practice
 

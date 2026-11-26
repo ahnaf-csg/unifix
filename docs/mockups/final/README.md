@@ -66,10 +66,22 @@ As in `02` §4 (CR-15): New = `submitted`; In progress = `in_progress`; Overdue 
 | 06 A-05 | Super Admin view with Edit, Suspend, Delete (VR-12); profile fields without gender (VR-16); no ratings given |
 | 07 SA-01 | Cards, scorecard, hotspots, suspended users, 3 charts, date range as in `02` §4; no gender |
 | 08, 09 SA-02, SA-03 | Super Admin only; Add admin sets name, email, phone, role, department, state; Suspend and Delete only when editing |
-| 10 S-01 | Confirm fix and Reopen only on the Resolved complaint within 7 days (VR-03, VR-06); Rate only on the Closed, unrated one (VR-10) |
+| 10 S-01 | Confirm fix and Reopen only on the Resolved complaint (VR-03): Confirm fix at any time, Reopen within 7 days and afterwards shown disabled with "Reopen window ended <date>" (VR-06, D4); Rate only on the Closed, unrated one (VR-10) |
 | 11 S-04 Resolved | Reporter's own complaint; Confirm fix and Reopen; Reopen needs a reason (VR-04) and shows the 7-day limit (VR-06); no Withdraw or Rate |
 | 12 S-04 Closed | Rate once, 1–5 stars, optional comment (VR-10); no other buttons |
 | 13, 14 Search | Dept Admin: own department's complaints and students only (VR-14); Complaints tab reuses A-02 filters |
+
+## Built pages versus these mockups (CR-16)
+
+The Sprint 4 pages follow the mockups, with these decided differences (`07`, I-77 to I-83):
+
+- **Data:** the mockups show the seed four days after it ran, with the Sprint 4 additions on the viewing day and Rafiq Hasan's older notifications read (bell 1). From Sprint 4 `seed_demo` reproduces exactly that on a fresh database (`TIMELINE_OFFSET_DAYS`, `05` §7); dates are relative to the day it runs, so "31 Oct" in a mockup is "today".
+- **A-01:** the Resolved this week card opens `?status=all&resolved=week` (mockups: `?status=resolved`), so its number equals the rows.
+- **A-03 Reject:** a dropdown (shown open in mockup 04); form fields `reason` and `details` (mockup: `reason_code`, `reason_details`).
+- **SA-03 Add admin:** also a temporary password and its confirmation (D3), not in mockup 09.
+- **Account states:** `badge-active`, `badge-suspended`, `badge-deleted` instead of the status badge classes.
+- **Page text:** no rule IDs (VR-xx, FB-xx); they stay in the docs.
+- **S-04 after rating:** "Your rating: <n> ★" and the comment (no mockup).
 
 ## Files
 

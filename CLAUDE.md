@@ -33,6 +33,11 @@ python docs/verify_docs.py          # doc cross-reference check
 4. Run tests and `verify_docs.py`.
 5. Log it: `CHANGELOG.md` (what changed) and `docs/08_iteration_log.md` (FB/CR, why).
 
+## Versions and demos
+- Tags are made only by the chained merge command in `CONTRIBUTING.md` (merge into `main`, tag the merge commit, push), never on their own. `update-1-release` (on the `update-1` branch) is a one-off exception (`docs/07`).
+- Older versions run only from separate copies (`unifix-demo`, `unifix-s1` … `unifix-s3`), never by switching branches in this folder.
+- Handovers never suggest swapping databases (DB-swap commands) for a demo; reset with `seed_demo` instead.
+
 ## Do not
 - Commit `db.sqlite3`, `media/`, `.env` or `.venv/`.
 - Add features outside the current sprint or the core list without asking; optional items are OP-xx.

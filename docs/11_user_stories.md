@@ -151,13 +151,13 @@ Code: `Complaint.withdraw()`, `student:complaint_action` (`withdraw`).
 ### US-11 Confirm a fix · S4
 *As a student, I want to confirm that the issue is fixed, so that the complaint is closed.*
 
-- AC1: **Confirm fix** appears on my own Resolved complaints and in "Needs your action" on S-01 (VR-03).
+- AC1: **Confirm fix** appears on my own Resolved complaints, at any time (D4), and in "Needs your action" on S-01 (VR-03).
 - AC2: Status becomes Closed; department admins are notified.
 
 ### US-12 Reopen an unfixed issue · S4
 *As a student, I want to reopen a complaint if the problem persists, so that the department works on it again.*
 
-- AC1: **Reopen** is allowed only within 7 days of `resolved_at` (VR-06) and requires a reason (VR-04).
+- AC1: **Reopen** is allowed only within 7 days of `resolved_at` (VR-06) and requires a reason (VR-04); afterwards it is shown disabled with "Reopen window ended <date>" (D4).
 - AC2: Status becomes Reopened; department admins are notified; the complaint returns to their queue.
 
 ### US-13 Rate the resolution · S4
@@ -204,6 +204,7 @@ Code: `Complaint.verify()`, `console/forms.py`.
 
 - AC1: A reason is required (VR-04); Under review → Rejected (final).
 - AC2: The student's notification includes the reason.
+- AC3: The reason is chosen from Duplicate, Invalid, Out of scope, Other, with optional details, required for Other (FB-17). *(S4)*
 
 Code: `Complaint.reject()`.
 
@@ -244,7 +245,7 @@ Code: `Complaint.add_note()`, `Complaint.can_add_note(user)`.
 
 - AC1: Cards: New, In progress, Overdue, Resolved this week, Average rating. *(S4)*
 - AC2: Tables: Overdue (by due date), Due in next 3 days, Most supported. *(S4)*
-- AC3: Each card or row opens A-02 filtered, or A-03. *(S4)*
+- AC3: Each card or row opens A-02 filtered, or A-03; a card's number equals the rows it opens. *(S4)*
 - AC4: Charts: by status, by category, weekly trend for the last 8 weeks; static, no animation. *(S5)*
 - AC5: Super Admin sees the same page for all departments; no gender anywhere (VR-16).
 
@@ -274,8 +275,8 @@ Until S4 the page is a placeholder showing the real department and category tabl
 ### US-26 Manage user accounts · S4
 *As the super admin, I want to add admins and edit, suspend or delete accounts, so that only the right people have access.*
 
-- AC1: Only the Super Admin can edit, suspend, reactivate or delete users (VR-12).
-- AC2: Add admin sets name, email, phone, role and department.
+- AC1: Only the Super Admin can edit, suspend, reactivate or delete users (VR-12), and never their own account.
+- AC2: Add admin sets name, email (`@northsouth.edu`, VR-13), phone, role, department and a temporary password (D3).
 - AC3: Delete is soft and asks for confirmation; suspended and deleted accounts cannot log in (VR-11).
 - AC4: The users list filters by role, department and account state.
 
