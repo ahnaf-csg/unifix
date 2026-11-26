@@ -1,0 +1,26 @@
+{# Suspend / Reactivate / Delete for one account (A-05, SA-03; C-12, VR-11, VR-12). #}
+{# Shown only when can_manage_account() allows it: Super Admin, never their own account. #}
+{# The server checks again in console:user_state. A deleted account is final in the console. #}
+{% if can_manage %}
+  {% if target.account_state == "active" %}
+    <form method="post" action="{% url 'console:user_state' target.pk 'suspend' %}">
+      {% csrf_token %}
+      <button class="btn" type="submit">Suspend</button>
+    </form>
+  {% elif target.account_state == "suspended" %}
+    <form method="post" action="{% url 'console:user_state' target.pk 'reactivate' %}">
+      {% csrf_token %}
+      <button class="btn btn-primary" type="submit">Reactivate</button>
+    </form>
+  {% endif %}
+  {% if target.account_state != "deleted" %}
+    <details class="action-form">
+      <summary class="btn btn-danger">Delete</summary>
+      <form method="post" action="{% url 'console:user_state' target.pk 'delete' %}">
+        {% csrf_token %}
+        <p>Delete this account? It can no longer log in. Complaint history is kept.</p>
+        <button class="btn btn-danger" type="submit">Delete account</button>
+      </form>
+    </details>
+  {% endif %}
+{% endif %}

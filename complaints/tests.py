@@ -463,7 +463,9 @@ class MeTooTests(ComplaintFixtures):
         response = self.client.post(url, follow=True)  # twice
         self.assertContains(response, "already support")
         rate_url = reverse("student:complaint_action", args=[complaint.tracking_id, "rate"])
-        self.assertEqual(self.client.post(rate_url).status_code, 404)  # arrives in Sprint 4
+        # Sprint 4: rate exists now; a supporter only has the limited view, so it is still 404
+        # (VR-01, VR-10). Was 404 because rate did not exist yet.
+        self.assertEqual(self.client.post(rate_url).status_code, 404)
         self.client.force_login(self.reporter)
         response = self.client.post(url, follow=True)
         self.assertContains(response, "your own complaint")
@@ -975,7 +977,9 @@ class ConsoleDetailTests(WorkflowFixtures):
         self.assertContains(response, "Complaints filed: 1 · Rejected: 0")
         self.assertContains(response, "img/avatars/neutral.svg")  # VR-16: never the reporter's own avatar
         self.assertNotContains(response, "female")
-        self.assertContains(response, 'aria-disabled="true" title="Student records arrive in Sprint 4"')
+        # Sprint 4 (US-23 AC3): the reporter card links to A-05; was the disabled
+        # 'aria-disabled="true" title="Student records arrive in Sprint 4"' text.
+        self.assertContains(response, f'<a href="{reverse("console:student_detail", args=[self.reporter.pk])}">View student record</a>')
         history = response.context["history"]
         self.assertEqual([h["action"] for h in history], ["Submitted", "Me too", "Review started", "Note"])
         self.assertEqual(history[1]["actors"], [self.other.full_name, self.stranger.full_name])  # grouped
@@ -1002,7 +1006,9 @@ class ConsoleDetailTests(WorkflowFixtures):
         complaint = self.submit()
         detail = reverse("console:complaint_detail", args=[complaint.tracking_id])
         self.assertEqual(self.act(complaint, "start_review", user=self.fac_admin).status_code, 404)  # VR-02
-        self.assertEqual(self.act(complaint, "reassign").status_code, 404)  # Sprint 4
+        # VR-12: reassign is the Super Admin's; for this Dept Admin it is 404 (TC-91 covers the
+        # Super Admin). Was 404 because reassign did not exist yet.
+        self.assertEqual(self.act(complaint, "reassign").status_code, 404)
         self.client.force_login(self.it_admin)
         self.assertEqual(self.client.get(reverse("console:complaint_action", args=[complaint.tracking_id, "start_review"])).status_code, 405)
         # VR-03: verify while Submitted is refused with the form open.
@@ -1263,3 +1269,308 @@ class SeedSprint4Tests(TempMediaMixin, TestCase):
         self.assertIn("and 0 new Sprint 4 steps", out.getvalue())
         self.assertEqual(User.objects.get(email=arif.email).account_state, "suspended")
         self.assertEqual(Rating.objects.count(), 1)
+
+
+class StudentActionPageTests(WorkflowFixtures):
+    """S-01 and S-04 buttons, and confirm/reopen/rate by POST (TC-87, TC-88). D4 has no seed
+    example (no Resolved complaint past its window), so the disabled Reopen is tested here."""
+
+    def resolved(self, days_ago=1):
+        return self.at_status("resolved", resolved_at=timezone.now() - timedelta(days=days_ago))
+
+    def detail_url(self, complaint):
+        return reverse("student:complaint_detail", args=[complaint.tracking_id])
+
+    def post(self, complaint, action, data=None):
+        return self.client.post(reverse("student:complaint_action", args=[complaint.tracking_id, action]), data or {})
+
+    def test_tc87_home_needs_your_action_buttons(self):
+        in_window = self.resolved(days_ago=2)
+        late = self.resolved(days_ago=9)
+        to_rate = self.at_status("closed", closed_at=timezone.now())
+        rated = self.at_status("closed", closed_at=timezone.now())
+        rated.rate(self.reporter, 5)
+        supported = self.resolved()
+        supported.reporter = self.other
+        supported.save()
+        Support.objects.create(complaint=supported, student=self.reporter)
+        self.client.force_login(self.reporter)
+        response = self.client.get(reverse("student:home"))
+        items = {item["complaint"].pk: [(b["slug"], b["enabled"], b["hint"]) for b in item["buttons"]]
+                 for item in response.context["needs_action"]}
+        self.assertEqual(set(items), {in_window.pk, late.pk, to_rate.pk})  # not the rated or supported one
+        late_hint = f"Reopen window ended {day_text(late.reopen_deadline)}"
+        self.assertEqual(items[late.pk], [("confirm", True, ""), ("reopen", False, late_hint)])  # D4
+        self.assertEqual(items[to_rate.pk], [("rate", True, "")])
+        deadline = in_window.reopen_deadline
+        self.assertContains(response, f"Confirm or reopen by {deadline.day} {deadline:%b}.")
+        self.assertContains(response, late_hint)
+        self.assertContains(response, '<button class="btn btn-sm" type="button" disabled>Reopen</button>', html=True)
+        self.assertContains(response, f'href="{self.detail_url(in_window)}">Confirm fix</a>')
+        self.assertContains(response, "How was the service?")
+        self.assertNotContains(response, "arrive in Sprint 4")
+
+    def test_tc88_detail_buttons_and_actions_by_post(self):
+        complaint = self.resolved(days_ago=2)
+        late = self.resolved(days_ago=9)
+        self.client.force_login(self.reporter)
+        response = self.client.get(self.detail_url(complaint))
+        self.assertContains(response, reverse("student:complaint_action", args=[complaint.tracking_id, "confirm"]))
+        self.assertContains(response, f"You can reopen until <strong>{day_text(complaint.reopen_deadline)}</strong>")
+        response = self.client.get(self.detail_url(late))  # D4: Confirm fix stays, Reopen disabled with the date
+        self.assertContains(response, "Confirm fix")
+        self.assertContains(response, f"Reopen window ended {day_text(late.reopen_deadline)}")
+        self.assertNotContains(response, "reopen/")
+        # Who may post: GET 405; a stranger and a supporter 404 (VR-01).
+        self.assertEqual(self.client.get(reverse("student:complaint_action", args=[complaint.tracking_id, "confirm"])).status_code, 405)
+        Support.objects.create(complaint=complaint, student=self.other)
+        for outsider in [self.stranger, self.other]:
+            self.client.force_login(outsider)
+            self.assertEqual(self.post(complaint, "confirm").status_code, 404)
+        self.client.force_login(self.reporter)
+        # Reopen: a reason is required (VR-04), the form stays open with the error.
+        response = self.post(complaint, "reopen", {"reason": " "})
+        self.assertContains(response, "This field is required.", status_code=400)
+        self.assertContains(response, '<details class="action-form" open>', status_code=400)
+        # Too late: the button is gone, so the refusal comes back as a message (VR-06).
+        response = self.post(late, "reopen", {"reason": "Still broken"}, )
+        self.assertRedirects(response, self.detail_url(late))
+        self.assertContains(self.client.get(self.detail_url(late)), "Reopen window ended")
+        self.assertEqual(Complaint.objects.get(pk=late.pk).status, "resolved")
+        self.assertRedirects(self.post(complaint, "reopen", {"reason": "Still broken"}), self.detail_url(complaint))
+        self.assertEqual(Complaint.objects.get(pk=complaint.pk).status, "reopened")
+        # Confirm fix after the window (D4).
+        self.assertRedirects(self.post(late, "confirm"), self.detail_url(late))
+        self.assertEqual(Complaint.objects.get(pk=late.pk).status, "closed")
+        # Rate: the form, a bad value, then once only (VR-10); afterwards "Your rating".
+        response = self.client.get(self.detail_url(late))
+        self.assertContains(response, 'name="stars"')
+        self.assertContains(self.post(late, "rate", {"stars": "9"}), "Select a valid choice.", status_code=400)
+        self.assertRedirects(self.post(late, "rate", {"stars": "4", "comment": "Quick and tidy"}), self.detail_url(late))
+        response = self.client.get(self.detail_url(late))
+        self.assertContains(response, "Your rating")
+        self.assertContains(response, "4 ★")
+        self.assertContains(response, "Quick and tidy")
+        self.assertNotContains(response, 'name="stars"')
+        response = self.client.post(reverse("student:complaint_action", args=[late.tracking_id, "rate"]),
+                                    {"stars": "5"}, follow=True)
+        self.assertContains(response, "You have already rated this complaint.")
+        self.assertEqual(Rating.objects.get(complaint=late).stars, 4)
+
+
+class ConsoleSprint4Tests(WorkflowFixtures):
+    """A-03 Reject reasons and Reassign, A-01 cards and tables (TC-89, TC-91, TC-92)."""
+
+    def act(self, complaint, action, data=None, user=None):
+        self.client.force_login(user or self.it_admin)
+        return self.client.post(reverse("console:complaint_action", args=[complaint.tracking_id, action]), data or {})
+
+    def test_tc89_reject_reason_dropdown_and_history(self):
+        complaint = self.at_status("under_review")
+        detail = reverse("console:complaint_detail", args=[complaint.tracking_id])
+        self.client.force_login(self.it_admin)
+        response = self.client.get(detail)
+        self.assertContains(response, '<select name="reason"')
+        for value, label in Complaint.RejectReason.choices:
+            self.assertContains(response, f'<option value="{value}">{label}</option>', html=True)
+        self.assertRedirects(self.act(complaint, "reject", {"reason": "duplicate", "details": "Same as UF-0001"}), detail)
+        complaint.refresh_from_db()
+        self.assertEqual((complaint.status, complaint.reject_reason), ("rejected", "duplicate"))
+        response = self.client.get(detail)
+        self.assertContains(response, "Reason: Duplicate")
+        self.assertContains(response, "Same as UF-0001")
+        self.client.force_login(self.reporter)
+        response = self.client.get(reverse("student:complaint_detail", args=[complaint.tracking_id]))
+        self.assertContains(response, "Reason: Duplicate")  # the student sees the reason and details too
+
+    def test_tc91_reassign_card_and_post(self):
+        complaint = self.at_status("under_review")
+        detail = reverse("console:complaint_detail", args=[complaint.tracking_id])
+        self.client.force_login(self.it_admin)
+        self.assertNotContains(self.client.get(detail), "/reassign/")  # Dept Admin: no card (VR-12)
+        self.assertEqual(self.act(complaint, "reassign", {"department": self.fac.pk, "reason": "x"}).status_code, 404)
+        self.client.force_login(self.boss)
+        response = self.client.get(detail)
+        self.assertContains(response, "/reassign/")
+        self.assertEqual(list(response.context["reassign_form"].fields["department"].queryset), [self.fac])  # not IT
+        self.assertContains(response, "Currently: IT Services.")
+        self.assertNotContains(self.client.get(reverse("console:complaint_detail", args=[self.at_status("verified").tracking_id])),
+                               "/reassign/")  # VR-03
+        response = self.act(complaint, "reassign", {"department": "", "reason": "Wrong place"}, user=self.boss)
+        self.assertContains(response, "This field is required.", status_code=400)
+        self.assertEqual(response.context["open_action"], "reassign")
+        response = self.act(complaint, "reassign", {"department": self.fac.pk, "reason": "Electrical fault"}, user=self.boss)
+        self.assertRedirects(response, detail)
+        complaint.refresh_from_db()
+        self.assertEqual((complaint.department, complaint.status, complaint.category), (self.fac, "submitted", self.projector))
+        self.assertContains(self.client.get(detail), "From IT Services to Facilities Management")
+        self.client.force_login(self.reporter)
+        response = self.client.get(reverse("student:complaint_detail", args=[complaint.tracking_id]))
+        self.assertContains(response, "From IT Services to Facilities Management")
+        self.assertContains(response, "Electrical fault")
+
+    def test_tc92_dashboard_cards_tables_and_links(self):
+        today, now = timezone.localdate(), timezone.now()
+        overdue = self.at_status("verified", due_date=today - timedelta(days=1), priority="high")
+        due_today = self.at_status("in_progress", due_date=today, priority="low")
+        due_in_3 = self.at_status("reopened", due_date=today + timedelta(days=3), priority="medium")
+        self.at_status("verified", due_date=today + timedelta(days=4), priority="low")  # outside the 3 days
+        closed = self.at_status("closed", resolved_at=now - timedelta(days=2), closed_at=now - timedelta(days=1))
+        closed.rate(self.reporter, 4)
+        self.at_status("resolved", resolved_at=now - timedelta(days=10))  # not this week
+        self.submit()  # New
+        Support.objects.create(complaint=due_today, student=self.other)
+        Support.objects.create(complaint=due_in_3, student=self.other)
+        Support.objects.create(complaint=due_in_3, student=self.stranger)
+        self.submit(category=self.electrical, files=[upload("photo.jpg")])  # Facilities: not in IT's scope
+
+        self.client.force_login(self.it_admin)
+        response = self.client.get(reverse("console:dashboard"))
+        context = response.context
+        self.assertEqual(
+            [context[k] for k in ["new_count", "in_progress_count", "overdue_count", "resolved_week_count", "rating_count"]],
+            [1, 1, 1, 1, 1],
+        )
+        self.assertEqual(context["rating_average"], 4)
+        self.assertContains(response, "4.0")
+        self.assertEqual(list(context["overdue_rows"]), [overdue])
+        self.assertEqual(list(context["due_soon_rows"]), [due_today, due_in_3])  # today ≤ due ≤ today + 3
+        self.assertEqual([(c, c.supporters + 1) for c in context["most_supported_rows"]], [(due_in_3, 3), (due_today, 2)])
+        # Every card's number equals the rows of the A-02 list it opens (h7, CR-16).
+        queue = reverse("console:queue")
+        for card, params in [("new_count", "status=submitted"), ("in_progress_count", "status=in_progress"),
+                             ("overdue_count", "overdue=1"), ("resolved_week_count", "status=all&resolved=week")]:
+            with self.subTest(card=card):
+                self.assertContains(response, f'href="{queue}?{params.replace("&", "&amp;")}"')
+                rows = self.client.get(f"{queue}?{params}").context["complaints"]
+                self.assertEqual(len(rows), context[card])
+        self.assertEqual(list(self.client.get(f"{queue}?status=all&resolved=week").context["complaints"]), [closed])
+        # The Super Admin sees every department.
+        self.client.force_login(self.boss)
+        self.assertEqual(self.client.get(reverse("console:dashboard")).context["new_count"], 2)
+        self.client.force_login(self.reporter)
+        self.assertEqual(self.client.get(reverse("console:dashboard")).status_code, 403)
+
+
+class StudentRecordPageTests(WorkflowFixtures):
+    """A-04 and A-05 (TC-93, TC-94)."""
+
+    def setUp(self):
+        self.it_one = self.submit()  # reporter, IT
+        self.fac_one = self.submit(category=self.electrical, files=[upload("photo.jpg")])  # reporter, Facilities
+        self.submit(reporter=self.other)  # other: IT only
+        Support.objects.create(complaint=self.it_one, student=self.stranger)
+
+    def test_tc93_students_list_scope_counts_and_search(self):
+        url = reverse("console:student_list")
+        self.client.force_login(self.fac_admin)
+        response = self.client.get(url)
+        rows = {s.email: (s.filed, s.open) for s in response.context["students"]}
+        self.assertEqual(rows, {self.reporter.email: (1, 1)})  # Facilities only (VR-02)
+        self.assertContains(response, "Read-only")
+        self.client.force_login(self.boss)
+        rows = {s.email: (s.filed, s.open) for s in self.client.get(url).context["students"]}
+        self.assertEqual(rows, {self.reporter.email: (2, 2), self.other.email: (1, 1), self.stranger.email: (0, 0)})
+        for query in [self.other.student_id, "OTHER@north"]:
+            with self.subTest(query=query):
+                students = self.client.get(url, {"q": query}).context["students"]
+                self.assertEqual([s.email for s in students], [self.other.email])
+        self.client.force_login(self.reporter)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_tc94_student_detail_scope_buttons_and_ratings(self):
+        url = reverse("console:student_detail", args=[self.reporter.pk])
+        self.client.force_login(self.fac_admin)
+        response = self.client.get(url)
+        self.assertEqual(list(response.context["history"]), [self.fac_one])  # their department only (VR-02)
+        self.assertNotContains(response, "/edit/")
+        self.assertNotContains(response, "/suspend/")
+        self.assertContains(response, "No ratings given yet.")
+        self.assertNotContains(response, "Gender")  # VR-16
+        self.assertEqual(self.client.get(reverse("console:student_detail", args=[self.other.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("console:student_detail", args=[self.it_admin.pk])).status_code, 404)
+        self.client.force_login(self.boss)
+        Complaint.objects.filter(pk=self.it_one.pk).update(status="closed")
+        self.it_one.refresh_from_db()
+        self.it_one.rate(self.reporter, 5, "Great")
+        response = self.client.get(url)
+        self.assertEqual(len(response.context["history"]), 2)
+        self.assertEqual(response.context["supports_count"], 0)
+        for target in ["edit/", "suspend/", "delete/"]:
+            self.assertContains(response, f"/console/users/{self.reporter.pk}/{target}")
+        self.assertContains(response, "5 ★")
+        self.assertContains(response, "Great")
+
+
+class UserAccountPageTests(WorkflowFixtures):
+    """SA-02 and SA-03 (TC-95, TC-96)."""
+
+    def test_tc95_users_list_filters_and_access(self):
+        url = reverse("console:user_list")
+        for user in [self.fac_admin, self.reporter]:
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(url).status_code, 403)  # VR-12
+        self.client.force_login(self.boss)
+        self.reporter.suspend()
+
+        def emails(**params):
+            return sorted(u.email for u in self.client.get(url, params).context["users"])
+
+        self.assertEqual(len(emails()), 6)
+        self.assertEqual(emails(role="dept_admin"), [self.fac_admin.email, self.it_admin.email])
+        self.assertEqual(emails(department=self.it.pk), [self.it_admin.email])
+        self.assertEqual(emails(state="suspended"), [self.reporter.email])
+        self.assertEqual(emails(q="stranger"), [self.stranger.email])
+        response = self.client.get(url)
+        self.assertContains(response, f'href="{reverse("console:student_detail", args=[self.other.pk])}"')
+        self.assertContains(response, f'href="{reverse("console:user_edit", args=[self.it_admin.pk])}"')
+        self.assertContains(response, '<span class="badge-suspended">Suspended</span>', html=True)
+
+    def test_tc96_add_admin_with_temporary_password_and_edit(self):
+        create = reverse("console:user_create")
+        self.client.force_login(self.it_admin)
+        self.assertEqual(self.client.get(create).status_code, 403)
+        self.client.force_login(self.boss)
+        good = {"full_name": "New Admin", "email": "New.Admin@northsouth.edu", "phone": "", "role": "dept_admin",
+                "department": self.it.pk, "account_state": "active",
+                "password1": "Campus-Temp-2026", "password2": "Campus-Temp-2026"}
+        for change, error in [({"email": "new@gmail.com"}, "Use an @northsouth.edu email address."),  # VR-13
+                              ({"email": self.it_admin.email}, "An account with this email already exists."),
+                              ({"department": ""}, "A department admin needs a department."),
+                              ({"password2": "Different-2026"}, "The two password fields"),
+                              ({"password1": "12345678", "password2": "12345678"}, "This password is too common.")]:
+            with self.subTest(change=change):
+                self.assertContains(self.client.post(create, good | change), error)
+        self.assertRedirects(self.client.post(create, good), reverse("console:user_list"))
+        admin = User.objects.get(email="new.admin@northsouth.edu")
+        self.assertEqual((admin.role, admin.department, admin.is_active), ("dept_admin", self.it, True))
+        self.assertTrue(admin.check_password("Campus-Temp-2026"))  # D3
+        # A Super admin gets no department, even if one was picked.
+        self.client.post(create, good | {"email": "boss2@northsouth.edu", "role": "super_admin"})
+        self.assertIsNone(User.objects.get(email="boss2@northsouth.edu").department)
+
+        # Edit an admin: role and department change; the password does not (D3).
+        edit = reverse("console:user_edit", args=[admin.pk])
+        response = self.client.post(edit, {"full_name": "Renamed Admin", "email": admin.email, "phone": "017",
+                                           "role": "dept_admin", "department": self.fac.pk})
+        self.assertRedirects(response, reverse("console:user_list"))
+        admin.refresh_from_db()
+        self.assertEqual((admin.full_name, admin.department), ("Renamed Admin", self.fac))
+        self.assertTrue(admin.check_password("Campus-Temp-2026"))
+        # Own account: the role cannot change (decision d).
+        own = reverse("console:user_edit", args=[self.boss.pk])
+        self.assertNotContains(self.client.get(own), "/suspend/")
+        self.client.post(own, {"full_name": "Boss", "email": self.boss.email, "phone": "", "role": "dept_admin",
+                               "department": self.it.pk})
+        self.boss.refresh_from_db()
+        self.assertEqual(self.boss.role, "super_admin")
+        # A student: no role field; the student ID is required and stays a student.
+        student_edit = reverse("console:user_edit", args=[self.other.pk])
+        response = self.client.get(student_edit)
+        self.assertNotIn("role", response.context["form"].fields)
+        response = self.client.post(student_edit, {"full_name": "Other Student", "email": self.other.email,
+                                                   "student_id": "2299", "phone": "", "role": "super_admin"})
+        self.assertRedirects(response, reverse("console:student_detail", args=[self.other.pk]))
+        self.other.refresh_from_db()
+        self.assertEqual((self.other.full_name, self.other.student_id, self.other.role),
+                         ("Other Student", "2299", "student"))

@@ -80,7 +80,7 @@
         </div>
       </div>
       <p class="text-muted">Complaints filed: {{ reporter_filed }} · Rejected: {{ reporter_rejected }}</p>
-      <span class="link-disabled" aria-disabled="true" title="Student records arrive in Sprint 4">View student record</span>
+      <a href="{% url 'console:student_detail' reporter.pk %}">View student record</a>
     </div>
 
     {% if can_add_note %}
@@ -96,6 +96,20 @@
       </div>
     {% endif %}
 
+    {% if reassign_form %}
+      {# Reassign (C-13): Super Admin only, while Submitted or Under review (VR-12); the category stays (D2). #}
+      <div class="card">
+        <details class="action-form"{% if open_action == "reassign" %} open{% endif %}>
+          <summary class="btn">Reassign</summary>
+          <form method="post" action="{% url 'console:complaint_action' complaint.tracking_id 'reassign' %}" novalidate>
+            {% csrf_token %}
+            {% include "console/action_fields.html" with form=reassign_form %}
+            <button class="btn btn-primary" type="submit">Reassign</button>
+          </form>
+        </details>
+      </div>
+    {% endif %}
+
     <div class="card">
       <h2>History</h2>
       <ol class="timeline">
@@ -105,6 +119,7 @@
             {% if entry.is_internal %}<span class="text-muted">· Internal</span>{% endif %}
             <span class="text-muted">· {{ entry.actors|join:", " }}</span>
             <div class="text-muted">{{ entry.created_at|date:"j M Y, H:i" }}</div>
+            {% if entry.detail %}<div class="text-muted">{{ entry.detail }}</div>{% endif %}
             {% if entry.note %}<div class="timeline-note">{{ entry.note|linebreaksbr }}</div>{% endif %}
           </li>
         {% endfor %}

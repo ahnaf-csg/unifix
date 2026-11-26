@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+{# SA-02 Users (C-12): Super Admin only (VR-12). Filters are GET parameters: role, department, state, q. #}
+{# Rows: students → A-05, admins → SA-03. No gender anywhere (VR-16). #}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Users</h1>
+    <p class="page-sub">All accounts · {{ users|length }} user{{ users|length|pluralize }}</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'console:user_create' %}">+ Add admin</a>
+</div>
+
+<form class="filters" method="get">
+  <div class="form-field">
+    <label for="filter-q">Search</label>
+    <input id="filter-q" type="search" name="q" value="{{ query }}" placeholder="Name, student ID or email">
+  </div>
+  <div class="form-field">
+    <label for="filter-role">Role</label>
+    <select id="filter-role" name="role">
+      <option value="">All roles</option>
+      {% for value, label in role_choices %}<option value="{{ value }}"{% if role == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="filter-department">Department</label>
+    <select id="filter-department" name="department">
+      <option value="">All departments</option>
+      {% for d in departments %}<option value="{{ d.pk }}"{% if department == d.pk|stringformat:"s" %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="filter-state">Account state</label>
+    <select id="filter-state" name="state">
+      <option value="">Any state</option>
+      {% for value, label in state_choices %}<option value="{{ value }}"{% if state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="filters-buttons">
+    <button class="btn btn-primary" type="submit">Apply</button>
+    <a href="{% url 'console:user_list' %}">Reset</a>
+  </div>
+</form>
+
+<div class="card">
+  {% if users %}
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Account</th><th>Joined</th></tr></thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td><a href="{% if u.is_student %}{% url 'console:student_detail' u.pk %}{% else %}{% url 'console:user_edit' u.pk %}{% endif %}">{{ u.full_name }}</a>{% if u.pk == user.pk %} <span class="text-muted">(you)</span>{% endif %}</td>
+              <td>{{ u.email }}</td>
+              <td>{{ u.get_role_display }}</td>
+              <td>{{ u.department.name|default:"–" }}</td>
+              <td><span class="badge-{{ u.account_state }}">{{ u.get_account_state_display }}</span></td>
+              <td>{{ u.date_joined|date:"j M Y" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted">No users match these filters.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -7,9 +7,11 @@ act) are checked again by the Complaint methods, which the view calls.
 from datetime import timedelta
 
 from django import forms
+from django.contrib.auth.forms import BaseUserCreationForm
 from django.utils import timezone
 
-from complaints.models import PROOF_FILE_TYPES, Complaint
+from accounts.models import NSU_EMAIL_DOMAIN, User
+from complaints.models import PROOF_FILE_TYPES, Complaint, Department
 
 
 class VerifyForm(forms.Form):
@@ -82,6 +84,102 @@ class NoteForm(forms.Form):
 
     note = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}))
     visibility = forms.ChoiceField(choices=VISIBILITY_CHOICES, initial="public", widget=forms.RadioSelect)
+
+
+class ReassignForm(forms.Form):
+    """Reassign (Super Admin, C-13): a new active department other than the current one, and a reason."""
+
+    department = forms.ModelChoiceField(queryset=Department.objects.none(), label="New department",
+                                        empty_label="Choose a department")
+    reason = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}),
+                             help_text="The student and the new department's admins are notified.")
+
+    def __init__(self, complaint, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["department"].queryset = Department.objects.filter(is_active=True).exclude(pk=complaint.department_id)
+        self.fields["department"].help_text = (
+            f"Currently: {complaint.department.name}. The complaint returns to Submitted in the new department."
+        )
+
+
+# --- SA-03 Add / edit user (C-12, Sprint 4) -----------------------------------
+
+ADMIN_ROLE_CHOICES = [
+    (User.Role.DEPT_ADMIN, User.Role.DEPT_ADMIN.label),
+    (User.Role.SUPER_ADMIN, User.Role.SUPER_ADMIN.label),
+]
+
+
+class NsuEmailMixin:
+    """VR-13 (CR-16): every account created or edited in the app uses an @northsouth.edu address."""
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if not email.endswith(NSU_EMAIL_DOMAIN):
+            raise forms.ValidationError(f"Use an {NSU_EMAIL_DOMAIN} email address.")
+        if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("An account with this email already exists.")
+        return email
+
+    def clean(self):
+        cleaned = super().clean()
+        # Only Dept admins have a department (User.clean()); drop it for other roles.
+        if "role" in self.fields and cleaned.get("role") != User.Role.DEPT_ADMIN:
+            cleaned["department"] = None
+        return cleaned
+
+
+class UserCreateForm(NsuEmailMixin, BaseUserCreationForm):
+    """Add admin: a Dept admin or Super admin with a temporary password (D3).
+
+    The password is checked by Django's validators; the admin changes it on Profile.
+    """
+
+    role = forms.ChoiceField(choices=ADMIN_ROLE_CHOICES, initial=User.Role.DEPT_ADMIN)
+    account_state = forms.ChoiceField(
+        choices=[(User.AccountState.ACTIVE, "Active"), (User.AccountState.SUSPENDED, "Suspended")],
+        initial=User.AccountState.ACTIVE,
+    )
+
+    class Meta:
+        model = User
+        fields = ["full_name", "email", "phone", "role", "department", "account_state"]
+        help_texts = {"email": f"Must end in {NSU_EMAIL_DOMAIN}.", "department": "Required for a Dept admin."}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["department"].queryset = Department.objects.filter(is_active=True)
+        self.fields["department"].empty_label = "Choose a department"
+        self.fields["password1"].label = "Temporary password"
+        self.fields["password2"].label = "Confirm temporary password"
+        self.fields["password2"].help_text = "The new admin changes it on their Profile page."
+
+
+class UserEditForm(NsuEmailMixin, forms.ModelForm):
+    """Edit user. An admin: name, email, phone, role, department. A student: name,
+    email, student ID, phone; the role stays Student. Never the password or the
+    account state (those have their own buttons). `role_locked` is set on one's
+    own account (docs/07)."""
+
+    class Meta:
+        model = User
+        fields = ["full_name", "email", "student_id", "phone", "role", "department"]
+        labels = {"student_id": "Student ID"}
+
+    def __init__(self, *args, role_locked=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.is_student():
+            del self.fields["role"], self.fields["department"]
+            self.fields["student_id"].required = True
+        else:
+            del self.fields["student_id"]
+            self.fields["role"].choices = ADMIN_ROLE_CHOICES
+            self.fields["department"].queryset = Department.objects.filter(is_active=True)
+            self.fields["department"].empty_label = "Choose a department"
+            self.fields["department"].help_text = "Required for a Dept admin."
+            if role_locked:
+                self.fields["role"].disabled = True
+                self.fields["role"].help_text = "You cannot change the role of your own account."
 
 
 # URL action slug → form (docs/05 action mapping). Start review needs no input.

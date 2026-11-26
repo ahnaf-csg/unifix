@@ -15,9 +15,9 @@
 
   {% if user.is_authenticated %}
     <div class="topbar-right">
-      {# Search (C-18) is built in Sprint 4; shown disabled so the layout is final. #}
+      {# Search (C-18) is built in Sprint 5; shown disabled so the layout is final. #}
       <input class="topbar-search" type="search" aria-label="Search" disabled
-             title="Search arrives in Sprint 4"
+             title="Search arrives in Sprint 5"
              placeholder="{% if user.is_student %}Search your complaints by tracking ID, title or room{% else %}Search complaints, students, tracking IDs{% endif %}">
       {# Bell (C-11): the unread number is the cue; the gold dot is an accent (CR-14). #}
       {# unread_count comes from notifications.context_processors.unread_count. #}

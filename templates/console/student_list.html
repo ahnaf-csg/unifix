@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Students{% endblock %}
+{% block content %}
+{# A-04 Students (C-12). Dept Admin: students who filed in their department, read-only, counts in that #}
+{# department only (VR-02). Super Admin: all students. No gender anywhere (VR-16). #}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Students</h1>
+    <p class="page-sub">
+      {% if user.is_super_admin %}All students{% else %}{{ user.department.name }} · students who filed complaints in your department{% endif %}
+      · {{ students|length }} student{{ students|length|pluralize }}
+    </p>
+  </div>
+</div>
+
+<form class="filters" method="get">
+  <div class="form-field">
+    <label for="filter-q">Search</label>
+    <input id="filter-q" type="search" name="q" value="{{ query }}" placeholder="Name, student ID or email">
+  </div>
+  <div class="filters-buttons">
+    <button class="btn btn-primary" type="submit">Search</button>
+    <a href="{% url 'console:student_list' %}">Reset</a>
+  </div>
+</form>
+
+<div class="card">
+  {% if students %}
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Name</th><th>Student ID</th><th>Email</th><th>Complaints</th><th>Open</th><th>Account</th></tr></thead>
+        <tbody>
+          {% for s in students %}
+            <tr>
+              <td><a href="{% url 'console:student_detail' s.pk %}">{{ s.full_name }}</a></td>
+              <td class="text-mono">{{ s.student_id|default:"–" }}</td>
+              <td>{{ s.email }}</td>
+              <td>{{ s.filed }}</td>
+              <td>{{ s.open }}</td>
+              <td><span class="badge-{{ s.account_state }}">{{ s.get_account_state_display }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted">No students match.</p>
+  {% endif %}
+  {% if not user.is_super_admin %}
+    <p class="form-help section">Read-only. Counts cover complaints in {{ user.department.name }} only.</p>
+  {% endif %}
+</div>
+{% endblock %}

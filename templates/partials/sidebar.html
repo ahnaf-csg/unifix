@@ -10,10 +10,10 @@
     <div class="sidebar-label">{% if user.is_super_admin %}Super admin{% else %}{{ user.department.name }}{% endif %}</div>
     <a class="sidebar-link{% if page == 'console:dashboard' %} sidebar-link-active{% endif %}" href="{% url 'console:dashboard' %}">Dashboard</a>
     <a class="sidebar-link{% if page == 'console:queue' or page == 'console:complaint_detail' or page == 'console:complaint_action' %} sidebar-link-active{% endif %}" href="{% url 'console:queue' %}">Complaint queue{% if user.is_super_admin %} (all){% endif %}</a>
-    <span class="sidebar-link" aria-disabled="true" title="Coming in Sprint 4">Students</span>
+    <a class="sidebar-link{% if page == 'console:student_list' or page == 'console:student_detail' %} sidebar-link-active{% endif %}" href="{% url 'console:student_list' %}">Students</a>
     {% if user.is_super_admin %}
-      <span class="sidebar-link" aria-disabled="true" title="Coming in Sprint 4">Reports</span>
-      <span class="sidebar-link" aria-disabled="true" title="Coming in Sprint 4">Users</span>
+      <span class="sidebar-link" aria-disabled="true" title="Coming in Sprint 5">Reports</span>
+      <a class="sidebar-link{% if page == 'console:user_list' or page == 'console:user_create' or page == 'console:user_edit' %} sidebar-link-active{% endif %}" href="{% url 'console:user_list' %}">Users</a>
     {% endif %}
   {% endif %}
   <a class="sidebar-link{% if page == 'notifications:list' %} sidebar-link-active{% endif %}" href="{% url 'notifications:list' %}">Notifications</a>
