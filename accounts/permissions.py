@@ -56,6 +56,15 @@ admin_required = role_required(User.Role.DEPT_ADMIN, User.Role.SUPER_ADMIN)
 super_admin_required = role_required(User.Role.SUPER_ADMIN)
 
 
+def can_manage_account(actor, user):
+    """May `actor` edit, suspend, reactivate, delete or change the role of `user`? (C-12, VR-12)
+
+    Only the Super Admin, and never on their own account, so nobody can lock
+    the console out by accident (docs/07).
+    """
+    return actor.is_super_admin() and actor.pk != user.pk
+
+
 def get_complaint_for_user(user, tracking_id):
     """Load a complaint the user may open, or show 404 (VR-01, VR-02).
 
