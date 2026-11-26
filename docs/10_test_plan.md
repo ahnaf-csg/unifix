@@ -56,6 +56,14 @@ Rules:
 | C-10 Withdraw on S-04 | TC-77 |
 | A-02 queue: VR-02 scope, filters, search, sort, overdue flag | TC-78 |
 | A-03: VR-02 access, VR-16 neutral avatar, history; action bar; actions by POST; console files (NFR-03) | TC-79 to TC-82 |
+| *Sprint 4:* C-09 confirm and reopen; VR-04 (reopen reason), VR-06, D4 | TC-83, TC-84, TC-86 to TC-88 |
+| C-17 rate; VR-10 | TC-85, TC-86, TC-88 |
+| FB-17 reject reasons (D1) | TC-68, TC-81, TC-89 |
+| C-13 reassign; VR-12 (D2) | TC-90, TC-91 |
+| C-14 A-01 cards and tables; A-02 `resolved=week` (card count = rows) | TC-92 |
+| C-12 A-04, A-05 scope (VR-02); SA-02, SA-03 (VR-12, VR-13, D3) | TC-93 to TC-96 |
+| VR-11 account states, self-protection, sign-out on the next request (also from the console) | TC-07, TC-97 |
+| Seed: Sprint 4 additions, `TIMELINE_OFFSET_DAYS`, real confirm/reopen | TC-49, TC-98 |
 
 ## 3. Test Cases
 
@@ -154,6 +162,29 @@ Rules:
 | TC-81 | `complaints/tests.py` | POST each action as own admin; other admin; `reassign`; GET; verify while Submitted; bad due date; blank reason; PDF proof; valid resolve with photo; internal note | Redirect to A-03 with a message; 404; 404; 405; 400 with the error shown; 400 with the form open; 400; 400; resolved with a `console:attachment` link; internal note stored |
 | TC-82 | `complaints/tests.py` | Open an evidence file through `console:attachment` as own admin, Super Admin, other admin, student | 200 with the bytes and `Cache-Control: private`; 200; 404; 403 |
 
+### Sprint 4
+
+Existing tests whose expected values changed (CR-16): TC-49 (accepts the rating's time; also counts ratings and history on the second run), TC-65 and TC-68 (reject takes a reason code, D1), TC-79 (A-05 link enabled), TC-81 (reject reason dropdown errors); TC-55 and TC-81 keep their 404 for a new reason (rate for a supporter, reassign for a Dept Admin).
+
+| ID | File | Checks | Expected |
+|---|---|---|---|
+| TC-83 | `complaints/tests.py` | Confirm by another student, an admin, the Super Admin; by the reporter 10 days after resolving; on In progress | Refused; Closed with `closed_at`, history `close`, only the department's admin gets "UF-… was closed by the student"; "Confirm fix is not possible while the complaint is In progress." |
+| TC-84 | `complaints/tests.py` | Reopen with a blank reason, by another student, 8 days after resolving, on the 7th day, with a long reason, on Closed (VR-04, VR-06) | Refused; "Reopen window ended <date>."; Reopened, `reopen_count` 1, `resolved_at` kept, admin gets "UF-… was reopened by the student: <reason>" (shortened to 255 with "…"); refused |
+| TC-85 | `complaints/tests.py` | Rate a Resolved complaint; by another student; 0, 6, "x" stars; 4 stars; again; a 6-star row in the database (VR-10) | Refused; Rating 4 with the comment, no history row, admin gets "UF-… was rated 4/5"; "already rated"; IntegrityError |
+| TC-86 | `complaints/tests.py` | `student_actions()` on every status, after the window, once rated, for supporters and admins | Confirm and Reopen on Resolved; Reopen disabled with "Reopen window ended <date>" (D4); Rate on Closed until rated; empty otherwise |
+| TC-87 | `complaints/tests.py` | S-01 with Resolved (in and after the window), Closed unrated, Closed rated, supported Resolved | Needs your action lists only the reporter's three; links to S-04; disabled Reopen with its hint; "How was the service?" |
+| TC-88 | `complaints/tests.py` | S-04 buttons; GET; stranger and supporter POST; reopen blank, too late, valid; confirm after the window; rate 9, 4, again | Confirm form, reopen deadline; disabled Reopen; 405; 404; 400 with the form open; message and still Resolved; Reopened; Closed; 400; "Your rating 4 ★"; "already rated" |
+| TC-89 | `complaints/tests.py` | A-03 Reject dropdown and POST; history on A-03 and S-04 | Four reasons; Rejected with `reject_reason`; "Reason: Duplicate" and the details on both pages |
+| TC-90 | `complaints/tests.py` | Reassign by a Dept Admin, without reason, to the same or an inactive department, from every other status; then by the Super Admin (VR-12, D2) | Refused; Submitted in Facilities, category kept, history with both departments; reporter and new department's admin notified, old department not |
+| TC-91 | `complaints/tests.py` | A-03 Reassign card for Dept Admin and Super Admin; on Verified; POST without department; valid POST | No card, 404; card without the current department; no card; 400 with the form open; moved, "From IT Services to Facilities Management" on A-03 and S-04 |
+| TC-92 | `complaints/tests.py` | A-01 as IT admin, Super Admin, student | Cards 1/1/1/1/4.0; overdue, due today and today + 3 (not + 4), most supported by affected; each card's count equals the rows of the A-02 list it links to (`resolved=week` shows the closed one); Super Admin New 2; 403 |
+| TC-93 | `complaints/tests.py` | A-04 as Facilities admin, Super Admin, student; search by student ID and email | Only the Facilities reporter with Facilities counts; all students with all counts; one match; 403 |
+| TC-94 | `complaints/tests.py` | A-05 as Facilities admin (own and other students, an admin) and as Super Admin with a rating | Facilities history only, no buttons, no gender; 404; 404; full history, Edit/Suspend/Delete, the rating |
+| TC-95 | `complaints/tests.py` | SA-02 as Dept Admin and student; as Super Admin with each filter | 403; role, department, state and search filters; rows link to A-05 or SA-03; suspended badge |
+| TC-96 | `complaints/tests.py` | SA-03 create with a non-NSU, taken email, no department, mismatched and common passwords; valid; Super admin with a department; edit an admin, own account, a student | Errors (VR-13, D3); admin with the temporary password; no department; saved, password unchanged; role stays super_admin; student ID saved, role stays student |
+| TC-97 | `accounts/tests.py` | State rules, deleted final, `can_manage_account()`; console Suspend while the student is signed in, then their next request to S-01, `/profile/`, `/notifications/`; Dept Admin POST, GET, unknown action, own account, delete then reactivate | Refusals; redirect to login with "Account inactive" each time, Reactivate restores; 403, 405, 404, 403; "Only suspended accounts can be reactivated." |
+| TC-98 | `complaints/tests.py` | Fresh seed and a second run | UF-0003 verified Medium due today + 2 by the Facilities admin; UF-0013 rated 4; Arif suspended and refused at login; UF-0012 Under review by the IT admin; confirm/reopen/reject through the methods; Rafiq's only unread is "UF-0003 is now Verified"; overdue UF-0007, 0002, 0011, 0014; UF-0004 due today; UF-0001 reopen by today + 2; second run adds nothing |
+
 ## 4. Manual Checklist (each sprint)
 
 Run `python manage.py seed_demo` and `python manage.py runserver`, then for each demo role (student, Dept Admin, Super Admin):
@@ -190,10 +221,21 @@ From Sprint 3 (fresh database, `seed_demo`):
 23. The Super Admin can act on any department's complaint; another department's admin gets 404 on A-03 and on its files (`console:attachment`).
 24. Repeat 17, 18 and 22 at 375 px: no sideways page scroll; the open action form fits the screen.
 
+From Sprint 4 (fresh database, `seed_demo`):
+
+25. As Rafiq: S-01 shows UF-0001 with Confirm fix and Reopen ("Confirm or reopen by <today + 2>") and UF-0005 with Rate; the bell shows 1. On UF-0001, Reopen without a reason keeps the form open with an error; with a reason it becomes Reopened and the IT admin gets "UF-0001 was reopened by the student: …".
+26. **Reopen window ended (D4):** the seed has no Resolved complaint past its window, so make one: `python manage.py shell -c "from complaints.models import Complaint; from django.utils import timezone; from datetime import timedelta; Complaint.objects.filter(tracking_id='UF-0001').update(resolved_at=timezone.now() - timedelta(days=9))"`. S-04 and S-01 show Confirm fix and a disabled Reopen with "Reopen window ended <date>". Confirm fix still closes it. Reset the database afterwards (delete `db.sqlite3` and `media/`, `migrate`, `seed_demo`).
+27. On UF-0005: Rate 4 stars with a comment; the Rate button is replaced by "Your rating"; the Facilities admin's bell goes up by one.
+28. As `fac.admin@northsouth.edu`: A-01 shows 0 / 1 / 2 / 0 / 4.0; every card opens an A-02 list with exactly that many rows (Resolved this week: `?status=all&resolved=week`). Students shows Ayesha, Rafiq and Zubair only; Rafiq's record shows Facilities complaints only, no buttons; Arif's record gives 404.
+29. As `it.admin@northsouth.edu` on UF-0012: Reject → the reason dropdown; Other without details is refused; Duplicate with details rejects it, and the student sees "UF-0012 was rejected: Duplicate: …".
+30. As the Super Admin: A-01 shows 2 / 2 / 4 / 1 / 4.0. On UF-0010 Reassign to IT Services with a reason: it is Submitted in IT, the student and the IT admin are notified. Users: filter by role, department and state; Arif is Suspended. Add admin with a temporary password, then log in as that admin on the Staff tab. Suspend a student who is signed in in another browser: their next click goes to the login page with "Account inactive". Your own account has no Suspend or Delete button and its role cannot be changed.
+31. Repeat 25, 28 and 30 at 375 px: no sideways page scroll; tables scroll inside their cards.
+
 ## 5. Planned for Later Sprints
 
 | Sprint | Rules to cover |
 |---|---|
 | 2 | VR-01 (limited view, role/department actor names, 404 for others, private files), VR-07 (type, content match, 15 MB, 5 files), VR-08, VR-09 (own, twice, not open), duplicate rule and two-step S-02 (`03` §6), C-04 routing, `submit()` history and notifications, `can_view_complaint()`, S-01 and S-03 lists and filters, Sprint 2 seed data. Test cases TC-36 onwards are added here with the code. |
 | 3 | VR-02, VR-03, VR-04 (reject reason, resolve note), VR-05, VR-16; workflow methods and their history and notifications (`03` §4), `allowed_actions(user)`, A-02 filters and search, A-03 action bar, console files, notifications list and bell, S-04 Withdraw, seed on the real methods. Test cases TC-62 onwards are added here with the code. |
-| 4 | VR-04 (reopen reason), VR-06, VR-10, VR-12, VR-14 |
+| 4 | VR-04 (reopen reason), VR-06, VR-10, VR-12, VR-13 (SA-03), VR-14 (A-04/A-05 scope). Done: TC-83 to TC-98 |
+| 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts |

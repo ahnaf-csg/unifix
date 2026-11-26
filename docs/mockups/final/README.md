@@ -83,6 +83,8 @@ The Sprint 4 pages follow the mockups, with these decided differences (`07`, I-7
 - **Page text:** no rule IDs (VR-xx, FB-xx); they stay in the docs.
 - **S-04 after rating:** "Your rating: <n> ★" and the comment (no mockup).
 
+Sprint 4 screenshots of these pages (fresh seed, `docs/screenshots/`): S-01 `student/01-home.png`, `12-phone-home.png`; S-04 `student/18`, `19` (Resolved, Reopen open), `20` (Rate open), `21` (rated); A-01 `admin/01`, `03`, `22` (phone); A-02 `admin/23` (Resolved this week); A-03 `admin/24` (Reject reasons), `25` (Reassign); A-04 `admin/26`; A-05 `admin/27` (Dept Admin), `28` (Super Admin); SA-02 `admin/29`, `30` (phone); SA-03 `admin/31` (Add admin), `32` (Edit).
+
 ## Files
 
 - `NN-<screen>.html` and `.png`: the mockups; open the HTML from this folder in a browser (paths are relative to the repository).

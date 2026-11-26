@@ -121,8 +121,8 @@ Goal: every workflow action and the user records: confirm, reopen, rate, reassig
 Feedback received: Update 1 (`update-1-release`) was presented with no instructor feedback. FB-17 (Reject reason list, accepted in CR-15); FB-19 (top bar wraps at 700–960 px, kept in view).
 Change requests: CR-16 (doc-first commit before coding)
 Foundation touched (03/05)? yes, 03 §1, §2, §4 and 05 §2, §3, §5, §7 → ER diagram (`reject_reason`) and class blueprint enumerations (RejectReason) updated
-Built / changed: (filled in at the handover)
-Carried over to next iteration: (filled in at the handover)
+Built / changed: `Complaint.reject_reason`, `Rating` (migration `complaints/0003`); `confirm()`, `reopen()`, `rate()`, `reassign()`, `reject(actor, reason, details)`, `reopen_deadline`, `student_actions()`; account state rules and `can_manage_account()`; S-01 Needs your action and S-04 Confirm fix / Reopen / Rate; A-01 cards and tables and the A-02 `resolved=week` filter; A-03 reject reason dropdown, Reassign card, reporter link; A-04, A-05, SA-02, SA-03 and Suspend / Reactivate / Delete; Sprint 4 CSS; `seed_demo` on the real confirm/reopen with `TIMELINE_OFFSET_DAYS` and the four mockup additions; 19 tests (TC-83 to TC-98, 101 in total); screenshots of the new pages; merge chain with tests before and after (CONTRIBUTING)
+Carried over to next iteration: Sprint 5 (`01`): A-01 charts, SA-01 reports, top-bar search (C-18), polish pass (FB-13, FB-19). Keep in view: notify the old department on reassign (I-86), suspension date for SA-01, login protection (FB-16), OP-11
 Retrospective: (placeholder, written after the sprint review)
 
 ## 7. Suggested GitHub Practice

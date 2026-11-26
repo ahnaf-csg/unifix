@@ -4,7 +4,7 @@ User stories for the three roles, with acceptance criteria linked to the rules i
 
 **Format.** *As a <role>, I want <goal>, so that <benefit>.* Each acceptance criterion (AC) is a checkable statement; a criterion that enforces a rule names it. Stable IDs `US-xx` follow the rule in `00_README.md` §3: never reused, removed stories are marked *(removed)*.
 
-**Status.** `v0.2` = built in Sprint 1, `v0.3` = Sprint 2, `v0.4` = Sprint 3 (tags on `main`). `S4` / `S5` = planned for Sprint 4 / Sprint 5. *Partial* = some criteria built, the rest planned (named in the story).
+**Status.** `v0.2` = built in Sprint 1, `v0.3` = Sprint 2, `v0.4` = Sprint 3 (tags on `main`), `v0.5` = Sprint 4 (built on `feature/sprint-4`, tag after the merge). `S5` = planned for Sprint 5. *Partial* = some criteria built, the rest planned (named in the story).
 
 **Scope.** Core features only (C-01 to C-18). Optional features (OP-xx) get stories when they are picked for a sprint.
 
@@ -22,26 +22,26 @@ User stories for the three roles, with acceptance criteria linked to the rules i
 | US-08 | Student | Submit a complaint with evidence | C-02, C-04 | UC-03 | S-02 | v0.3 |
 | US-09 | Student | Track my complaints | C-08, C-14 | UC-06 | S-01, S-03, S-04 | v0.3 |
 | US-10 | Student | Withdraw a complaint before review | C-10 | UC-10 | S-04 | v0.4 |
-| US-11 | Student | Confirm a fix | C-09 | UC-07 | S-01, S-04 | S4 |
-| US-12 | Student | Reopen an unfixed issue | C-09 | UC-08 | S-01, S-04 | S4 |
-| US-13 | Student | Rate the resolution | C-17 | UC-09 | S-01, S-04 | S4 |
+| US-11 | Student | Confirm a fix | C-09 | UC-07 | S-01, S-04 | v0.5 |
+| US-12 | Student | Reopen an unfixed issue | C-09 | UC-08 | S-01, S-04 | v0.5 |
+| US-13 | Student | Rate the resolution | C-17 | UC-09 | S-01, S-04 | v0.5 |
 | US-14 | Dept Admin | Work through my department's queue | C-05 | UC-11 | A-02 | v0.4 |
 | US-15 | Dept Admin | Start reviewing a complaint | C-05 | UC-11 | A-03 | v0.4 |
 | US-16 | Dept Admin | Verify with priority and due date | C-06 | UC-12 | A-03 | v0.4 |
-| US-17 | Dept Admin | Reject an invalid complaint | C-05 | UC-13 | A-03 | v0.4 |
+| US-17 | Dept Admin | Reject an invalid complaint | C-05 | UC-13 | A-03 | v0.4 (reason list v0.5) |
 | US-18 | Dept Admin | Start work | C-05 | UC-14 | A-03 | v0.4 |
 | US-19 | Dept Admin | Resolve with proof | C-07 | UC-15 | A-03 | v0.4 |
 | US-20 | Dept Admin | Add public or internal notes | C-08 | UC-16 | A-03 | v0.4 |
 | US-21 | Dept Admin | Open evidence files safely | C-02 | UC-11 | A-03 | v0.4 |
-| US-22 | Dept Admin | See my department at a glance | C-14 | – | A-01 | S4 (cards, tables); S5 (charts) |
-| US-23 | Dept Admin | View student records | C-12 | UC-17 | A-04, A-05 | S4 |
+| US-22 | Dept Admin | See my department at a glance | C-14 | – | A-01 | Partial: cards, tables v0.5; charts S5 |
+| US-23 | Dept Admin | View student records | C-12 | UC-17 | A-04, A-05 | v0.5 |
 | US-24 | Super Admin | Act on any department's complaint | C-13 | UC-11 to UC-16 | A-02, A-03 | v0.4 |
-| US-25 | Super Admin | Reassign a misrouted complaint | C-13 | UC-19 | A-03 | S4 |
-| US-26 | Super Admin | Manage user accounts | C-12 | UC-18 | SA-02, SA-03, A-05 | S4 |
+| US-25 | Super Admin | Reassign a misrouted complaint | C-13 | UC-19 | A-03 | v0.5 |
+| US-26 | Super Admin | Manage user accounts | C-12 | UC-18 | SA-02, SA-03, A-05 | v0.5 |
 | US-27 | Super Admin | View campus-wide reports | C-14 | UC-20 | SA-01 | S5 |
 | US-28 | Super Admin | Configure departments and categories | C-16 | – | Django admin | v0.2 |
 
-**Count:** 28 stories; 21 built (v0.2 to v0.4, US-04 partly), 7 planned (S4/S5).
+**Count:** 28 stories; 27 built (v0.2 to v0.5; US-04 and US-22 partly), 1 planned (US-27, S5).
 
 ## 2. All Roles
 
@@ -148,19 +148,19 @@ Code: `complaints/views.py`, `templates/student/home.html`, `complaint_list.html
 
 Code: `Complaint.withdraw()`, `student:complaint_action` (`withdraw`).
 
-### US-11 Confirm a fix · S4
+### US-11 Confirm a fix · v0.5
 *As a student, I want to confirm that the issue is fixed, so that the complaint is closed.*
 
 - AC1: **Confirm fix** appears on my own Resolved complaints, at any time (D4), and in "Needs your action" on S-01 (VR-03).
 - AC2: Status becomes Closed; department admins are notified.
 
-### US-12 Reopen an unfixed issue · S4
+### US-12 Reopen an unfixed issue · v0.5
 *As a student, I want to reopen a complaint if the problem persists, so that the department works on it again.*
 
 - AC1: **Reopen** is allowed only within 7 days of `resolved_at` (VR-06) and requires a reason (VR-04); afterwards it is shown disabled with "Reopen window ended <date>" (D4).
 - AC2: Status becomes Reopened; department admins are notified; the complaint returns to their queue.
 
-### US-13 Rate the resolution · S4
+### US-13 Rate the resolution · v0.5
 *As a student, I want to rate how my complaint was handled, so that departments get feedback.*
 
 - AC1: Only the reporter, only once, only when Closed (VR-10).
@@ -240,7 +240,7 @@ Code: `Complaint.add_note()`, `Complaint.can_add_note(user)`.
 - AC1: Evidence and proof files open through `console:attachment`, which checks permission first (NFR-03).
 - AC2: Files of another department's complaint return "not found" (VR-02).
 
-### US-22 See my department at a glance · S4 (cards, tables), S5 (charts)
+### US-22 See my department at a glance · Partial (cards, tables v0.5; charts S5)
 *As a department admin, I want a dashboard of my department's workload, so that I can spot overdue and popular issues.*
 
 - AC1: Cards: New, In progress, Overdue, Resolved this week, Average rating. *(S4)*
@@ -251,7 +251,7 @@ Code: `Complaint.add_note()`, `Complaint.can_add_note(user)`.
 
 Until S4 the page is a placeholder showing the real department and category table (the Update 1 package shows a labelled shell with placeholder cards).
 
-### US-23 View student records · S4
+### US-23 View student records · v0.5
 *As a department admin, I want to see a student's complaint history, so that I can spot repeated or invalid reports.*
 
 - AC1: Dept Admin sees only students who filed in their department, read-only (VR-02, VR-14); Super Admin sees all.
@@ -266,13 +266,13 @@ Until S4 the page is a placeholder showing the real department and category tabl
 - AC1: A-02 shows all departments, with a department filter.
 - AC2: Every action in US-15 to US-20 works on every department's complaint, with the same transition rules (VR-03).
 
-### US-25 Reassign a misrouted complaint · S4
+### US-25 Reassign a misrouted complaint · v0.5
 *As the super admin, I want to move a complaint to the right department, so that it reaches the people who can fix it.*
 
 - AC1: Only the Super Admin (VR-12), only while Submitted or Under review; a new department and a reason are required.
 - AC2: The complaint returns to Submitted in the new department; the student and the new department's admins are notified.
 
-### US-26 Manage user accounts · S4
+### US-26 Manage user accounts · v0.5
 *As the super admin, I want to add admins and edit, suspend or delete accounts, so that only the right people have access.*
 
 - AC1: Only the Super Admin can edit, suspend, reactivate or delete users (VR-12), and never their own account.
