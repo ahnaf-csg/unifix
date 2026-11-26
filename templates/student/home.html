@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-{# S-01 Student home. Latest notifications since Sprint 3; Confirm/Reopen and Rate in Sprint 4. #}
+{# S-01 Student home. Latest notifications since Sprint 3; Confirm fix, Reopen and Rate buttons since Sprint 4. #}
 <div class="page-head">
   <div>
     <h1 class="page-title">Welcome, {{ user.full_name }}</h1>
@@ -68,18 +68,35 @@
   <div>
     <div class="card">
       <h2>Needs your action</h2>
-      {% for c in needs_action %}
-        <div class="list-item">
-          <a href="{% url 'student:complaint_detail' c.tracking_id %}">{{ c.title }}</a> <span class="text-mono">{{ c.tracking_id }}</span>
-          <div class="text-muted">
-            {{ c.department.name }} marked this resolved on {{ c.resolved_at|date:"j M" }}.
-            {% if c.can_reopen %}Check the fix within 7 days.{% else %}The 7-day reopen window has passed.{% endif %}
+      {# Buttons from complaint.student_actions(user); they open S-04, where the action runs (D4). #}
+      {% for item in needs_action %}
+        {% with c=item.complaint %}
+          <div class="list-item">
+            <a href="{% url 'student:complaint_detail' c.tracking_id %}">{{ c.title }}</a> <span class="text-mono">{{ c.tracking_id }}</span>
+            <div class="text-muted">
+              {% if c.status == "resolved" %}
+                {{ c.department.name }} marked this resolved on {{ c.resolved_at|date:"j M" }}.{% if c.can_reopen %} Confirm or reopen by {{ c.reopen_deadline|date:"j M" }}.{% endif %}
+              {% else %}
+                Closed on {{ c.closed_at|date:"j M" }}. How was the service?
+              {% endif %}
+            </div>
+            <div class="item-actions">
+              {% for b in item.buttons %}
+                <div class="action">
+                  {% if b.enabled %}
+                    <a class="btn btn-sm{% if b.slug == 'confirm' %} btn-primary{% elif b.slug == 'reopen' %} btn-danger{% endif %}" href="{% url 'student:complaint_detail' c.tracking_id %}">{{ b.label }}</a>
+                  {% else %}
+                    <button class="btn btn-sm" type="button" disabled>{{ b.label }}</button>
+                    <div class="action-hint">{{ b.hint }}</div>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
           </div>
-        </div>
+        {% endwith %}
       {% empty %}
         <p class="text-muted">Nothing needs your action.</p>
       {% endfor %}
-      <p class="form-help">Confirm fix, Reopen and Rate buttons arrive in Sprint 4.</p>
     </div>
     <div class="card">
       <div class="card-head">

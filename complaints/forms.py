@@ -92,3 +92,23 @@ class ComplaintForm(LocationForm):
         if category and category.requires_attachment and not cleaned_data.get("attachments") and "attachments" not in self.errors:
             self.add_error("attachments", "This category needs at least one photo, video or PDF.")  # VR-08
         return cleaned_data
+
+
+# --- S-04 student actions (C-09, C-17, Sprint 4) ------------------------------
+# The forms only collect the input; Complaint.reopen() and Complaint.rate()
+# check the rules again (VR-04, VR-06, VR-10).
+
+
+class ReopenForm(forms.Form):
+    """Reopen: a reason is required (VR-04). The department sees it."""
+
+    reason = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}))
+
+
+class RateForm(forms.Form):
+    """Rate: 1–5 stars as radio buttons (rating-input) and an optional comment (C-17)."""
+
+    STAR_CHOICES = [(str(n), f"{n} ★") for n in range(1, 6)]
+
+    stars = forms.ChoiceField(choices=STAR_CHOICES, widget=forms.RadioSelect)
+    comment = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}), label="Comment (optional)")
