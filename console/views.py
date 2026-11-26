@@ -199,7 +199,7 @@ def complaint_action(request, tracking_id, action):
         elif action == "verify":
             complaint.verify(request.user, data["priority"], data["due_date"])
         elif action == "reject":
-            complaint.reject(request.user, data["reason"])
+            complaint.reject(request.user, data["reason"], data["details"])
         elif action == "start_work":
             complaint.start_work(request.user, data["note"])
         elif action == "resolve":

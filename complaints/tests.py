@@ -1,7 +1,9 @@
 """Tests for the complaints app. IDs match docs/10_test_plan.md.
 
 Sprint 1: seed data (TC-23 to TC-25). Sprint 2: complaint models and access
-rules (TC-36 to TC-61). Sprint 3: workflow methods (TC-64 onwards).
+rules (TC-36 to TC-61). Sprint 3: workflow methods (TC-64 to TC-82).
+Sprint 4: confirm, reopen, rate, reassign, student buttons, seed additions
+(TC-83 onwards).
 """
 
 import os
@@ -14,6 +16,7 @@ from unittest import mock
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.test import TestCase, override_settings
 from django.urls import reverse, reverse_lazy
@@ -31,8 +34,10 @@ from .models import (
     Complaint,
     ComplaintUpdate,
     Department,
+    Rating,
     Support,
     check_attachment_file,
+    day_text,
 )
 
 # Smallest byte patterns the filetype library recognises (the file "signature").
@@ -117,8 +122,10 @@ class SeedDemoTests(TempMediaMixin, TestCase):
                 if complaint.category.requires_attachment:
                     self.assertTrue(complaint.attachments.exists())  # VR-08 holds for seed data too
                 # Sprint 3: steps ran through the real methods at their own time, so each
-                # notification has the time of the history row that caused it.
+                # notification has the time of the history row that caused it. Sprint 4:
+                # Rate writes a Rating and no history row, so its time counts too (I-84).
                 update_times = {u.created_at for u in updates}
+                update_times |= set(Rating.objects.filter(complaint=complaint).values_list("created_at", flat=True))
                 for notification in complaint.notifications.all():
                     self.assertIn(notification.created_at, update_times)
         # Resolve with a proof photo, and the "reopen by" date counted from resolved_at (docs/03 §4).
@@ -128,11 +135,13 @@ class SeedDemoTests(TempMediaMixin, TestCase):
         self.assertTrue(projector.notifications.filter(
             message=f"{projector.tracking_id} was resolved. Please confirm or reopen by {reopen_by.day} {reopen_by:%b %Y}"
         ).exists())
-        # Running it again adds nothing.
-        counts = (Complaint.objects.count(), Attachment.objects.count(), Notification.objects.count())
+        # Running it again adds nothing (Sprint 4: ratings and history counted too).
+        counts = (Complaint.objects.count(), Attachment.objects.count(), Notification.objects.count(),
+                  Rating.objects.count(), ComplaintUpdate.objects.count())
         self.seed()
         self.assertEqual(
-            (Complaint.objects.count(), Attachment.objects.count(), Notification.objects.count()), counts
+            (Complaint.objects.count(), Attachment.objects.count(), Notification.objects.count(),
+             Rating.objects.count(), ComplaintUpdate.objects.count()), counts
         )
 
 
@@ -591,7 +600,7 @@ class WorkflowFixtures(ComplaintFixtures):
         inputs = {
             "start_review": {},
             "verify": {"priority": "high", "due_date": self.tomorrow()},
-            "reject": {"reason": "Out of scope"},
+            "reject": {"reason": "out_of_scope"},  # Sprint 4: a reason code (D1); was the text "Out of scope"
             "start_work": {},
             "resolve": {"note": "Fixed"},
         }
@@ -673,23 +682,39 @@ class WorkflowTests(WorkflowFixtures):
         self.assertEqual(Complaint.objects.get(pk=complaint.pk).status, "verified")
 
     def test_tc68_vr04_reject_needs_reason_and_resolve_needs_note(self):
+        # Sprint 4 (D1, FB-17): the reason is a code from the list; free text is refused and
+        # the text moves to `details`. Old expectations: reason "Duplicate of UF-0001" stored
+        # as the note, message "UF-… was rejected: Duplicate of UF-0001".
         complaint = self.at_status("under_review")
-        for blank in ["", "   ", None]:
+        for blank in ["", "   ", None, "Duplicate of UF-0001"]:
             with self.assertRaises(ValidationError):
                 complaint.reject(self.it_admin, blank)
-        complaint.reject(self.it_admin, "  Duplicate of UF-0001  ")
+        with self.assertRaises(ValidationError):
+            complaint.reject(self.it_admin, "other", "  ")  # "Other" needs details
+        complaint.reject(self.it_admin, "duplicate", "  Duplicate of UF-0001  ")
         update = complaint.updates.last()
-        self.assertEqual((complaint.status, update.action, update.note), ("rejected", "reject", "Duplicate of UF-0001"))
+        self.assertEqual(
+            (complaint.status, complaint.reject_reason, update.action, update.note),
+            ("rejected", "duplicate", "reject", "Duplicate of UF-0001"),
+        )
         self.assertEqual(
             Notification.objects.get(recipient=self.reporter).message,
-            f"{complaint.tracking_id} was rejected: Duplicate of UF-0001",
+            f"{complaint.tracking_id} was rejected: Duplicate: Duplicate of UF-0001",
         )
-        # A long reason is shortened with "…" so the message fits 255 characters (docs/03 §4).
+        # Without details the message is the label alone.
+        plain = self.at_status("under_review")
+        plain.reject(self.it_admin, "invalid")
+        self.assertEqual(plain.updates.last().note, "")
+        self.assertEqual(
+            Notification.objects.get(complaint=plain, recipient=self.reporter).message,
+            f"{plain.tracking_id} was rejected: Invalid",
+        )
+        # Long details are shortened with "…" so the message fits 255 characters (docs/03 §4).
         long_one = self.at_status("under_review")
-        long_one.reject(self.it_admin, "Out of scope. " * 40)
+        long_one.reject(self.it_admin, "out_of_scope", "Out of scope. " * 40)
         message = Notification.objects.get(complaint=long_one, recipient=self.reporter).message
         self.assertEqual(len(message), 255)
-        self.assertTrue(message.startswith(f"{long_one.tracking_id} was rejected: Out of scope."))
+        self.assertTrue(message.startswith(f"{long_one.tracking_id} was rejected: Out of scope: Out of scope."))
         self.assertTrue(message.endswith("…"))
         self.assertEqual(long_one.updates.last().note, ("Out of scope. " * 40).strip())  # history keeps it all
         working = self.at_status("in_progress")
@@ -990,7 +1015,12 @@ class ConsoleDetailTests(WorkflowFixtures):
         response = self.act(complaint, "verify", {"priority": "high", "due_date": timezone.localdate().isoformat()})
         self.assertContains(response, "The due date must be later than today.", status_code=400)  # VR-05
         self.assertContains(response, "<details class=\"action-form\" open>", status_code=400)
-        self.assertContains(self.act(complaint, "reject", {"reason": " "}), "This field is required.", status_code=400)  # VR-04
+        # VR-04. Sprint 4: the reason is a dropdown, so "no reason" is posted as "" (was " ",
+        # a blank textarea); a value outside the list and Other without details are refused too.
+        self.assertContains(self.act(complaint, "reject", {"reason": ""}), "This field is required.", status_code=400)
+        self.assertContains(self.act(complaint, "reject", {"reason": " "}), "Select a valid choice.", status_code=400)
+        self.assertContains(self.act(complaint, "reject", {"reason": "other", "details": " "}),
+                            "Add details when the reason is Other.", status_code=400)
         self.assertRedirects(self.act(complaint, "verify", {"priority": "high", "due_date": self.tomorrow().isoformat()}), detail)
         self.assertRedirects(self.act(complaint, "start_work", {"note": ""}), detail)
         self.assertContains(self.act(complaint, "resolve", {"note": "Fixed", "proof_file": upload("x.pdf")}),
@@ -1016,3 +1046,220 @@ class ConsoleDetailTests(WorkflowFixtures):
                 if expected == 200:
                     self.assertEqual(b"".join(response.streaming_content), FILE_BYTES["jpg"])
                     self.assertEqual(response["Cache-Control"], "private")
+
+
+# --- Sprint 4: student actions, reassign, seed additions (docs/03 §2, §4) -------
+
+
+def sent():
+    """Notifications written by the action under test (submit() in the set-up writes "new complaint" ones)."""
+    return Notification.objects.exclude(event=Notification.Event.NEW_COMPLAINT)
+
+
+class StudentActionTests(WorkflowFixtures):
+    """C-09, C-17: confirm(), reopen(), rate() and student_actions() (TC-83 to TC-86)."""
+
+    def resolved(self, days_ago=1):
+        return self.at_status("resolved", resolved_at=timezone.now() - timedelta(days=days_ago))
+
+    def test_tc83_confirm_closes_at_any_time_and_notifies_department(self):
+        complaint = self.resolved(days_ago=10)  # after the reopen window: still allowed (D4)
+        for outsider in [self.other, self.it_admin, self.boss]:
+            with self.subTest(user=outsider.email):
+                with self.assertRaises(ValidationError):
+                    complaint.confirm(outsider)
+        complaint.confirm(self.reporter)
+        complaint.refresh_from_db()
+        self.assertEqual(complaint.status, "closed")
+        self.assertIsNotNone(complaint.closed_at)
+        update = complaint.updates.last()
+        self.assertEqual((update.action, update.from_status, update.to_status, update.actor),
+                         ("close", "resolved", "closed", self.reporter))
+        self.assertEqual(
+            list(sent().values_list("recipient__email", "event", "message")),
+            [(self.it_admin.email, "status_changed", f"{complaint.tracking_id} was closed by the student")],
+        )
+        working = self.at_status("in_progress")
+        with self.assertRaisesMessage(ValidationError, "Confirm fix is not possible while the complaint is In progress."):
+            working.confirm(self.reporter)  # VR-03
+
+    def test_tc84_reopen_needs_reason_and_the_7_day_window(self):
+        last_day = self.resolved(days_ago=7)  # resolved_at + 7 days = today: still allowed (VR-06)
+        too_late = self.resolved(days_ago=8)
+        resolved_at = last_day.resolved_at
+        for blank in ["", "  ", None]:
+            with self.assertRaises(ValidationError):  # VR-04
+                last_day.reopen(self.reporter, blank)
+        with self.assertRaises(ValidationError):
+            last_day.reopen(self.other, "Still broken")
+        deadline = day_text(too_late.reopen_deadline)
+        with self.assertRaisesMessage(ValidationError, f"Reopen window ended {deadline}."):
+            too_late.reopen(self.reporter, "Still broken")
+        self.assertEqual(Complaint.objects.get(pk=too_late.pk).status, "resolved")
+        last_day.reopen(self.reporter, "  Still broken  ")
+        last_day.refresh_from_db()
+        self.assertEqual((last_day.status, last_day.reopen_count, last_day.resolved_at), ("reopened", 1, resolved_at))
+        self.assertEqual(last_day.updates.last().note, "Still broken")
+        notification = sent().get(complaint=last_day)
+        self.assertEqual((notification.recipient, notification.event, notification.message),
+                         (self.it_admin, "reopened", f"{last_day.tracking_id} was reopened by the student: Still broken"))
+        # A long reason is shortened with "…" to fit 255 characters; the history keeps it all.
+        long_one = self.resolved()
+        long_one.reopen(self.reporter, "Still flickering. " * 30)
+        message = sent().get(complaint=long_one).message
+        self.assertEqual(len(message), 255)
+        self.assertTrue(message.endswith("…"))
+        self.assertEqual(long_one.updates.last().note, ("Still flickering. " * 30).strip())
+        closed = self.at_status("closed")
+        with self.assertRaises(ValidationError):
+            closed.reopen(self.reporter, "Still broken")
+
+    def test_tc85_rate_once_by_the_reporter_when_closed(self):
+        resolved = self.resolved()
+        with self.assertRaisesMessage(ValidationError, "Only closed complaints can be rated."):
+            resolved.rate(self.reporter, 4)
+        complaint = self.at_status("closed")
+        with self.assertRaises(ValidationError):
+            complaint.rate(self.other, 4)  # VR-10: the reporter only
+        for stars in [0, 6, "x", None]:
+            with self.subTest(stars=stars):
+                with self.assertRaisesMessage(ValidationError, "Choose from 1 to 5 stars."):
+                    complaint.rate(self.reporter, stars)
+        updates_before = complaint.updates.count()
+        rating = complaint.rate(self.reporter, "4", "  Quick fix  ")
+        self.assertEqual((rating.stars, rating.comment, rating.student), (4, "Quick fix", self.reporter))
+        self.assertEqual(complaint.updates.count(), updates_before)  # Rate writes no history row
+        self.assertEqual(
+            list(sent().values_list("recipient", "event", "message")),
+            [(self.it_admin.pk, "rated", f"{complaint.tracking_id} was rated 4/5")],
+        )
+        with self.assertRaisesMessage(ValidationError, "You have already rated this complaint."):
+            complaint.rate(self.reporter, 5)  # VR-10: once
+        self.assertEqual(Rating.objects.count(), 1)
+        # The database refuses a rating outside 1–5 even without the method.
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Rating.objects.create(complaint=self.at_status("closed"), student=self.reporter, stars=6)
+
+    def test_tc86_student_actions_follow_status_window_and_rating(self):
+        def buttons(complaint, user=None):
+            return [(b["slug"], b["enabled"], b["hint"]) for b in complaint.student_actions(user or self.reporter)]
+
+        in_window = self.resolved(days_ago=2)
+        self.assertEqual(buttons(in_window), [("confirm", True, ""), ("reopen", True, "")])
+        late = self.resolved(days_ago=9)
+        self.assertEqual(buttons(late), [
+            ("confirm", True, ""),
+            ("reopen", False, f"Reopen window ended {day_text(late.reopen_deadline)}"),  # D4
+        ])
+        closed = self.at_status("closed")
+        self.assertEqual(buttons(closed), [("rate", True, "")])
+        closed.rate(self.reporter, 5)
+        self.assertEqual(buttons(closed), [])  # rated once (VR-10)
+        for status in ["submitted", "under_review", "verified", "in_progress", "reopened", "rejected", "withdrawn"]:
+            with self.subTest(status=status):
+                self.assertEqual(buttons(self.at_status(status)), [])
+        Support.objects.create(complaint=in_window, student=self.other)  # a supporter (Me too is open-only)
+        for user in [self.other, self.it_admin, self.boss]:
+            with self.subTest(user=user.email):
+                self.assertEqual(buttons(in_window, user), [])
+
+
+class ReassignTests(WorkflowFixtures):
+    """C-13, VR-12: reassign() (TC-90)."""
+
+    def test_tc90_super_admin_reassigns_submitted_or_under_review_only(self):
+        complaint = self.at_status("under_review")
+        with self.assertRaisesMessage(ValidationError, "Only the Super Admin can reassign complaints."):
+            complaint.reassign(self.it_admin, self.fac, "Wrong department")  # VR-12
+        with self.assertRaises(ValidationError):
+            complaint.reassign(self.boss, self.fac, "  ")  # a reason is required
+        with self.assertRaisesMessage(ValidationError, "The complaint is already in IT Services."):
+            complaint.reassign(self.boss, self.it, "Same place")
+        closed_department = Department.objects.create(name="Old Unit", code="OLD", is_active=False)
+        with self.assertRaisesMessage(ValidationError, "Choose an active department."):
+            complaint.reassign(self.boss, closed_department, "Moved")
+        for status in ["verified", "in_progress", "resolved", "closed", "reopened", "rejected", "withdrawn"]:
+            with self.subTest(status=status):
+                with self.assertRaises(ValidationError):  # VR-03
+                    self.at_status(status).reassign(self.boss, self.fac, "Moved")
+        self.assertFalse(sent().exists())
+
+        complaint.reassign(self.boss, self.fac, "  Electrical fault, not AV  ")
+        complaint.refresh_from_db()
+        self.assertEqual((complaint.status, complaint.department, complaint.category),
+                         ("submitted", self.fac, self.projector))  # category unchanged (D2)
+        update = complaint.updates.last()
+        self.assertEqual(
+            (update.action, update.from_status, update.to_status, update.from_department, update.to_department,
+             update.note, update.actor),
+            ("reassign", "under_review", "submitted", self.it, self.fac, "Electrical fault, not AV", self.boss),
+        )
+        self.assertEqual(
+            sorted(sent().values_list("recipient__email", "event", "message")),
+            sorted([
+                (self.reporter.email, "reassigned", f"{complaint.tracking_id} was moved to Facilities Management"),
+                (self.fac_admin.email, "reassigned", f"Reassigned complaint {complaint.tracking_id}: Projector shows no signal"),
+            ]),
+        )  # the old department's admins and the Super Admin get nothing
+        self.assertTrue(self.fac_admin.can_act_on_complaint(complaint))
+        self.assertFalse(self.it_admin.can_act_on_complaint(complaint))
+        complaint.reassign(self.boss, self.it, "Back again")  # from Submitted as well
+        self.assertEqual(Complaint.objects.get(pk=complaint.pk).department, self.it)
+
+
+class SeedSprint4Tests(TempMediaMixin, TestCase):
+    """docs/05 §7, mockups/final/README.md: the Sprint 4 seed additions (TC-98)."""
+
+    def test_tc98_seed_additions_and_offset_match_the_mockups(self):
+        out = StringIO()
+        call_command("seed_demo", stdout=out)
+        self.assertIn("and 3 new Sprint 4 steps", out.getvalue())
+        today = timezone.localdate()
+
+        def get(title):
+            return Complaint.objects.get(title=title)
+
+        chair = get("Broken chair armrest")  # UF-0003
+        self.assertEqual((chair.status, chair.priority, chair.due_date), ("verified", "medium", today + timedelta(days=2)))
+        self.assertEqual(chair.updates.last().actor.email, "fac.admin@northsouth.edu")
+        socket = get("Power socket sparks")  # UF-0013
+        self.assertEqual((socket.rating.stars, socket.rating.comment, socket.rating.student.email),
+                         (4, "Fixed the same day. Thank you.", "zubair.ahmed@northsouth.edu"))
+        self.assertTrue(Notification.objects.filter(
+            recipient__email="fac.admin@northsouth.edu", message=f"{socket.tracking_id} was rated 4/5").exists())
+        arif = User.objects.get(email="arif.mahmud@northsouth.edu")
+        self.assertEqual(arif.account_state, "suspended")
+        response = self.client.post(reverse("accounts:login"),
+                                    {"login_type": "student", "username": arif.email, "password": DEMO_PASSWORD})
+        self.assertContains(response, "Account inactive")  # VR-11
+        self.assertNotIn("_auth_user_id", self.client.session)
+        remote = get("Projector remote missing")  # UF-0012
+        self.assertEqual(remote.status, "under_review")
+        self.assertEqual(remote.updates.last().actor.email, "it.admin@northsouth.edu")
+        # Confirm, reopen and reject now run through the real methods.
+        tap = get("Washroom tap not closing")
+        self.assertTrue(tap.notifications.filter(message=f"{tap.tracking_id} was closed by the student").exists())
+        lights = get("Flickering lights in NAC 301")
+        self.assertEqual(lights.updates.last().action, "reopen")
+        self.assertTrue(lights.notifications.filter(
+            event="reopened", message=f"{lights.tracking_id} was reopened by the student: Still flickering after two days."
+        ).exists())
+        self.assertEqual(get("Litter around the plaza benches").reject_reason, "invalid")
+        # Rafiq read his older notifications; only "UF-0003 is now Verified" is unread (bell 1).
+        self.assertEqual(
+            list(Notification.objects.filter(recipient__email="rafiq.hasan@northsouth.edu", is_read=False)
+                 .values_list("message", flat=True)),
+            [f"{chair.tracking_id} is now Verified"],
+        )
+        # TIMELINE_OFFSET_DAYS: the A-01 figures of the mockups (01, 02).
+        overdue = [c.title for c in Complaint.objects.order_by("due_date") if c.is_overdue]
+        self.assertEqual(overdue, ["Flickering lights in NAC 301", "AC leaking water onto desks",
+                                   "Loose handrail on library stairs", "Wi-Fi login page not loading in NAC"])
+        self.assertEqual(get("Library 3rd floor Wi-Fi drops").due_date, today)
+        self.assertEqual(get("Projector shows no signal").reopen_deadline, today + timedelta(days=2))
+        # A second run adds nothing and leaves Arif suspended.
+        out = StringIO()
+        call_command("seed_demo", stdout=out)
+        self.assertIn("and 0 new Sprint 4 steps", out.getvalue())
+        self.assertEqual(User.objects.get(email=arif.email).account_state, "suspended")
+        self.assertEqual(Rating.objects.count(), 1)

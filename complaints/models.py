@@ -2,7 +2,9 @@
 
 Department and Category came in Sprint 1 and are managed in the Django admin
 panel (C-16). Sprint 2 adds Complaint, Attachment, ComplaintUpdate and Support.
-Sprint 3 adds the admin workflow methods and withdraw. Rating follows in Sprint 4.
+Sprint 3 adds the admin workflow methods and withdraw. Sprint 4 adds Rating, the
+student's confirm, reopen and rate, the Super Admin's reassign, and the Reject
+reason list (CR-16).
 
 Workflow logic lives in Complaint methods (CLAUDE.md): each one checks the
 rules, writes a ComplaintUpdate (history) and the notifications, inside one
@@ -16,6 +18,7 @@ from datetime import timedelta
 import filetype
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.utils import timezone
 
@@ -123,6 +126,11 @@ def normalise_room(room):
     return "".join((room or "").split()).lower()
 
 
+def day_text(day):
+    """A date as pages and notifications write it: "3 Nov 2026"."""
+    return f"{day.day} {day:%b %Y}"
+
+
 # --- Complaint -------------------------------------------------------------
 
 
@@ -154,6 +162,9 @@ class Complaint(models.Model):
         "start_work": [Status.VERIFIED, Status.REOPENED],
         "resolve": [Status.IN_PROGRESS],
         "withdraw": [Status.SUBMITTED],
+        "confirm": [Status.RESOLVED],
+        "reopen": [Status.RESOLVED],
+        "reassign": [Status.SUBMITTED, Status.UNDER_REVIEW],
     }
     # Add note: open statuses and Resolved (docs/03 §2).
     NOTE_STATUSES = OPEN_STATUSES + [Status.RESOLVED]
@@ -162,6 +173,12 @@ class Complaint(models.Model):
         LOW = "low", "Low"
         MEDIUM = "medium", "Medium"
         HIGH = "high", "High"
+
+    class RejectReason(models.TextChoices):  # FB-17, CR-16
+        DUPLICATE = "duplicate", "Duplicate"
+        INVALID = "invalid", "Invalid"
+        OUT_OF_SCOPE = "out_of_scope", "Out of scope"
+        OTHER = "other", "Other"
 
     class Building(models.TextChoices):
         NAC = "nac", "NAC"
@@ -185,6 +202,8 @@ class Complaint(models.Model):
     room = models.CharField(max_length=30, blank=True)  # label only, e.g. 512 or L3
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.SUBMITTED)
     priority = models.CharField(max_length=10, choices=Priority.choices, null=True, blank=True)
+    # Set by reject(); the optional details go in the history note (D1).
+    reject_reason = models.CharField(max_length=20, choices=RejectReason.choices, blank=True)
     due_date = models.DateField(null=True, blank=True)
     is_anonymous = models.BooleanField(default=False)  # reserved for OP-01
     reopen_count = models.PositiveSmallIntegerField(default=0)
@@ -219,11 +238,18 @@ class Complaint(models.Model):
         )
 
     @property
+    def reopen_deadline(self):
+        """Last day the reporter may reopen: Dhaka date of resolved_at + 7 days (VR-06)."""
+        if self.resolved_at is None:
+            return None
+        return timezone.localdate(self.resolved_at) + timedelta(days=7)
+
+    @property
     def can_reopen(self):
         return (
             self.status == self.Status.RESOLVED
             and self.resolved_at is not None
-            and timezone.localdate() <= timezone.localdate(self.resolved_at) + timedelta(days=7)
+            and timezone.localdate() <= self.reopen_deadline
         )
 
     @property
@@ -379,16 +405,24 @@ class Complaint(models.Model):
             self.save(update_fields=["status", "priority", "due_date", "verified_at", "updated_at"])
             self._record(actor, ComplaintUpdate.Action.VERIFY, self.Status.UNDER_REVIEW)
 
-    def reject(self, actor, reason):
-        """Invalid, duplicate or out of scope (final). A reason is required (VR-04)."""
-        reason = (reason or "").strip()
-        if not reason:
-            raise ValidationError("Give a reason for rejecting the complaint.")
+    def reject(self, actor, reason, details=""):
+        """Invalid, duplicate or out of scope (final).
+
+        `reason` comes from the list (VR-04, FB-17); `details` are optional but
+        required for "Other". The reason is stored on the complaint, the details
+        in the history note (D1).
+        """
+        details = (details or "").strip()
+        if reason not in self.RejectReason.values:
+            raise ValidationError("Choose a reason: Duplicate, Invalid, Out of scope or Other.")
+        if reason == self.RejectReason.OTHER and not details:
+            raise ValidationError("Add details when the reason is Other.")
         with transaction.atomic():
             self._check_action(actor, "reject")
             self.status = self.Status.REJECTED
-            self.save(update_fields=["status", "updated_at"])
-            self._record(actor, ComplaintUpdate.Action.REJECT, self.Status.UNDER_REVIEW, note=reason)
+            self.reject_reason = reason
+            self.save(update_fields=["status", "reject_reason", "updated_at"])
+            self._record(actor, ComplaintUpdate.Action.REJECT, self.Status.UNDER_REVIEW, note=details)
 
     def start_work(self, actor, note=""):
         """From Verified, or from Reopened when work restarts (docs/03 §2)."""
@@ -441,6 +475,82 @@ class Complaint(models.Model):
             self.save(update_fields=["status", "updated_at"])
             self._record(student, ComplaintUpdate.Action.WITHDRAW, self.Status.SUBMITTED)
 
+    # --- Student and Super Admin actions (docs/03 §2 and §4, Sprint 4) ------
+
+    def confirm(self, student):
+        """The reporter confirms the fix: Resolved → Closed (C-09). Allowed at any time (D4)."""
+        self._check_reporter(student, "confirm the fix")
+        with transaction.atomic():
+            self._lock_and_check("confirm")
+            self.status = self.Status.CLOSED
+            self.closed_at = timezone.now()
+            self.save(update_fields=["status", "closed_at", "updated_at"])
+            self._record(student, ComplaintUpdate.Action.CLOSE, self.Status.RESOLVED)
+
+    def reopen(self, student, reason):
+        """The issue persists: Resolved → Reopened, within 7 days (VR-06), with a reason (VR-04)."""
+        reason = (reason or "").strip()
+        if not reason:
+            raise ValidationError("Say what is still wrong.")
+        self._check_reporter(student, "reopen it")
+        with transaction.atomic():
+            self._lock_and_check("reopen")
+            if not self.can_reopen:
+                raise ValidationError(f"Reopen window ended {day_text(self.reopen_deadline)}.")
+            self.status = self.Status.REOPENED
+            self.reopen_count += 1
+            self.save(update_fields=["status", "reopen_count", "updated_at"])  # resolved_at is kept
+            self._record(student, ComplaintUpdate.Action.REOPEN, self.Status.RESOLVED, note=reason)
+
+    def rate(self, student, stars, comment=""):
+        """1–5 stars and an optional comment, once, by the reporter, when Closed (C-17, VR-10).
+
+        Writes a Rating row and no history entry (docs/05 action mapping).
+        """
+        self._check_reporter(student, "rate it")
+        try:
+            stars = int(stars)
+        except (TypeError, ValueError):
+            stars = 0
+        if not 1 <= stars <= 5:
+            raise ValidationError("Choose from 1 to 5 stars.")
+        with transaction.atomic():
+            self._lock_status()
+            if self.status != self.Status.CLOSED:
+                raise ValidationError("Only closed complaints can be rated.")
+            if self._has_rating():
+                raise ValidationError("You have already rated this complaint.")
+            rating = Rating.objects.create(
+                complaint=self, student=student, stars=stars, comment=(comment or "").strip()
+            )
+            self._notify(self.department_admins(), Notification.Event.RATED,
+                         f"{self.tracking_id} was rated {stars}/5")
+        return rating
+
+    def reassign(self, actor, department, reason):
+        """Move a misrouted complaint to another department (C-13, VR-12).
+
+        Super Admin only, while Submitted or Under review. The complaint returns
+        to Submitted in the new department; the category stays as it is (D2).
+        """
+        reason = (reason or "").strip()
+        if not reason:
+            raise ValidationError("Give a reason for reassigning the complaint.")
+        if not actor.is_super_admin():
+            raise ValidationError("Only the Super Admin can reassign complaints.")
+        if department is None or not department.is_active:
+            raise ValidationError("Choose an active department.")
+        with transaction.atomic():
+            self._lock_and_check("reassign")
+            if department.pk == self.department_id:
+                raise ValidationError(f"The complaint is already in {department.name}.")
+            from_status, from_department = self.status, self.department
+            self.department = department
+            self.status = self.Status.SUBMITTED
+            self.save(update_fields=["department", "status", "updated_at"])
+            self._record(actor, ComplaintUpdate.Action.REASSIGN, from_status, note=reason,
+                         from_department=from_department, to_department=department)
+
     def add_note(self, actor, note, is_internal):
         """Public note (the reporter sees it) or internal note (admins only), C-08."""
         note = (note or "").strip()
@@ -465,38 +575,62 @@ class Complaint(models.Model):
     def _lock_and_check(self, action):
         self._lock_status()
         if self.status not in self.ALLOWED_FROM[action]:  # VR-03
-            label = dict(ADMIN_ACTIONS).get(action, "Withdraw")
-            raise ValidationError(f"{label} is not possible while the complaint is {self.get_status_display()}.")
+            raise ValidationError(
+                f"{ACTION_LABELS[action]} is not possible while the complaint is {self.get_status_display()}."
+            )
 
     def _check_action(self, actor, action):
         if not actor.can_act_on_complaint(self):  # VR-02
             raise ValidationError("You cannot act on this complaint.")
         self._lock_and_check(action)
 
-    def _record(self, actor, action, from_status, note="", is_internal=False):
+    def _check_reporter(self, student, what):
+        """Confirm, reopen and rate belong to the student who reported the complaint."""
+        if student.pk != self.reporter_id:
+            raise ValidationError(f"Only the student who reported this complaint can {what}.")
+
+    def _has_rating(self):
+        return Rating.objects.filter(complaint=self).exists()
+
+    def _record(self, actor, action, from_status, note="", is_internal=False,
+                from_department=None, to_department=None):
         """Write the history row and the notifications for one action (docs/03 §4)."""
         self.updates.create(
             actor=actor,
             action=action,
             from_status=from_status,
             to_status=self.status,
+            from_department=from_department,
+            to_department=to_department,
             note=note,
             is_internal=is_internal,
         )
         tracking_id = self.tracking_id
-        if action == ComplaintUpdate.Action.NOTE:
+        Action, Event = ComplaintUpdate.Action, Notification.Event
+        if action == Action.NOTE:
             if not is_internal:  # internal notes notify nobody
-                self._notify([self.reporter], Notification.Event.NOTE_ADDED, f"New note on {tracking_id}")
-        elif action == ComplaintUpdate.Action.WITHDRAW:
-            self._notify(self.department_admins(), Notification.Event.STATUS_CHANGED,
+                self._notify([self.reporter], Event.NOTE_ADDED, f"New note on {tracking_id}")
+        elif action == Action.WITHDRAW:
+            self._notify(self.department_admins(), Event.STATUS_CHANGED,
                          f"{tracking_id} was withdrawn by the student")
-        elif action == ComplaintUpdate.Action.REJECT:
-            self._notify([self.reporter], Notification.Event.STATUS_CHANGED,
-                         fit_message(f"{tracking_id} was rejected: ", note))
-        elif action == ComplaintUpdate.Action.RESOLVE:
-            reopen_by = timezone.localdate(self.resolved_at) + timedelta(days=7)  # same window as can_reopen
-            self._notify([self.reporter], Notification.Event.STATUS_CHANGED,
-                         f"{tracking_id} was resolved. Please confirm or reopen by {reopen_by.day} {reopen_by:%b %Y}")
+        elif action == Action.REJECT:
+            start = f"{tracking_id} was rejected: {self.get_reject_reason_display()}"
+            message = fit_message(start + ": ", note) if note else start
+            self._notify([self.reporter], Event.STATUS_CHANGED, message)
+        elif action == Action.RESOLVE:
+            self._notify([self.reporter], Event.STATUS_CHANGED,
+                         f"{tracking_id} was resolved. Please confirm or reopen by {day_text(self.reopen_deadline)}")
+        elif action == Action.CLOSE:
+            self._notify(self.department_admins(), Event.STATUS_CHANGED,
+                         f"{tracking_id} was closed by the student")
+        elif action == Action.REOPEN:
+            self._notify(self.department_admins(), Event.REOPENED,
+                         fit_message(f"{tracking_id} was reopened by the student: ", note))
+        elif action == Action.REASSIGN:
+            # department_admins() already means the new department here.
+            self._notify([self.reporter], Event.REASSIGNED, f"{tracking_id} was moved to {self.department.name}")
+            self._notify(self.department_admins(), Event.REASSIGNED,
+                         fit_message(f"Reassigned complaint {tracking_id}: ", self.title))
         else:
             self._notify([self.reporter], Notification.Event.STATUS_CHANGED,
                          f"{tracking_id} is now {self.get_status_display()}")
@@ -542,6 +676,32 @@ class Complaint(models.Model):
     def can_add_note(self, user):
         return user.can_act_on_complaint(self) and self.status in self.NOTE_STATUSES
 
+    # --- Buttons for the reporter (S-01, S-04), Sprint 4 ---------------------
+
+    def student_actions(self, user):
+        """Confirm fix / Reopen on Resolved, Rate on Closed and unrated, each
+        {slug, label, enabled, hint} (docs/05 §3). Empty for anyone but the reporter.
+
+        Confirm fix is always enabled; after the 7-day window Reopen stays
+        visible but disabled, with the date the window ended (D4, VR-06).
+        """
+        if user.pk != self.reporter_id:
+            return []
+        if self.status == self.Status.RESOLVED:
+            reopen_ok = self.can_reopen
+            return [
+                {"slug": "confirm", "label": ACTION_LABELS["confirm"], "enabled": True, "hint": ""},
+                {
+                    "slug": "reopen",
+                    "label": ACTION_LABELS["reopen"],
+                    "enabled": reopen_ok,
+                    "hint": "" if reopen_ok else f"Reopen window ended {day_text(self.reopen_deadline)}",
+                },
+            ]
+        if self.status == self.Status.CLOSED and not self._has_rating():
+            return [{"slug": "rate", "label": "Rate", "enabled": True, "hint": ""}]
+        return []
+
 
 # The A-03 action bar, in order (C-05; slugs from the docs/05 action mapping).
 ADMIN_ACTIONS = [
@@ -551,6 +711,13 @@ ADMIN_ACTIONS = [
     ("start_work", "Start work"),
     ("resolve", "Mark resolved"),
 ]
+# Button labels of every action that can be refused for its status (error messages).
+ACTION_LABELS = dict(ADMIN_ACTIONS) | {
+    "withdraw": "Withdraw",
+    "confirm": "Confirm fix",
+    "reopen": "Reopen",
+    "reassign": "Reassign",
+}
 # Position of each status along the main path, for the disabled-button hints.
 # Reopened sits with Verified: work has to start again.
 STATUS_STEP = {
@@ -648,3 +815,24 @@ class Support(models.Model):
 
     def __str__(self):
         return f"{self.student} supports {self.complaint.tracking_id}"
+
+
+class Rating(models.Model):
+    """The reporter's 1–5 star rating of a closed complaint, once (C-17, VR-10). Written by Complaint.rate()."""
+
+    complaint = models.OneToOneField(Complaint, on_delete=models.CASCADE, related_name="rating")
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="ratings")
+    stars = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            # Database backstop for the 1–5 range; the OneToOne field already
+            # allows only one rating per complaint (VR-10).
+            models.CheckConstraint(condition=models.Q(stars__gte=1, stars__lte=5), name="rating_stars_1_to_5"),
+        ]
+
+    def __str__(self):
+        return f"{self.complaint.tracking_id}: {self.stars}/5"

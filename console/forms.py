@@ -32,9 +32,22 @@ class VerifyForm(forms.Form):
 
 
 class RejectForm(forms.Form):
-    """Reject: a reason is required (VR-04). The reporter sees it."""
+    """Reject: a reason from the list is required (VR-04, FB-17); details are
+    optional, except for "Other" (D1). The reporter sees both."""
 
-    reason = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), help_text="The student sees this reason.")
+    reason = forms.ChoiceField(choices=[("", "Choose a reason")] + Complaint.RejectReason.choices)
+    details = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        label="Details (optional)",
+        help_text="The student sees the reason and these details. Required for Other.",
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("reason") == Complaint.RejectReason.OTHER and not cleaned.get("details", "").strip():
+            self.add_error("details", "Add details when the reason is Other.")
+        return cleaned
 
 
 class StartWorkForm(forms.Form):
