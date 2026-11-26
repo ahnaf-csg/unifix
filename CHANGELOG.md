@@ -4,6 +4,23 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions match Git tags.
 
 ## [Unreleased]
 ### Added
+- Sprint 4: `Complaint.reject_reason` (Duplicate, Invalid, Out of scope, Other) and `Rating` (migration `complaints/0003`). New methods `confirm()`, `reopen()` (7-day window, reason), `rate()` (once, 1–5, reporter, Closed) and `reassign()` (Super Admin, Submitted/Under review, category kept); `reject(actor, reason, details)`; `reopen_deadline`, `student_actions()`; notifications for Confirm, Reopen, Reassign and Rate (C-09, C-13, C-17, FB-17).
+- S-01 "Needs your action" with Confirm fix, Reopen and Rate; S-04 Confirm fix, Reopen form with the deadline, a disabled Reopen with "Reopen window ended <date>" after 7 days (D4), Rate form and "Your rating".
+- A-01 cards (New, In progress, Overdue, Resolved this week, Average rating) and tables (Overdue, Due in next 3 days, Most supported); A-02 `resolved=week` filter, so each card's count equals the rows it opens (C-14).
+- A-03 reject reason dropdown with details, Reassign card for the Super Admin, history lines for the reason and the departments, "View student record" link.
+- A-04 Students and A-05 Student detail (Dept Admin: own department, read-only); SA-02 Users with filters; SA-03 Add admin with a temporary password and Edit; Suspend / Reactivate / Delete with confirmation; nobody can change their own account's state or role (C-12, VR-11, VR-12, VR-13).
+- 19 tests (TC-83 to TC-98); 101 in total. Sprint 4 screenshots; `docs/walkthroughs/sprint-4.md`.
+
+### Changed
+- `seed_demo` runs confirm and reopen through the real methods, places the original timeline `TIMELINE_OFFSET_DAYS` (4) days back and adds the four mockup steps (UF-0003 verified, UF-0013 rated, Arif suspended, UF-0012 under review), so a fresh seed matches the final mockups.
+- Account state methods check the starting state; deleted accounts are final in the console.
+- Sidebar: Students and Users enabled, Reports in Sprint 5; top-bar search says Sprint 5.
+- `CONTRIBUTING.md`: the merge chain runs the tests before and after the merge and pushes `main` and the tag by name; only Ahnaf runs it.
+- Docs, Sprint 4 handover: `10` TC-83 to TC-98 and manual checklist items 25–31; `08` Iteration 4; `11` story statuses; screenshots index; mockup README links to the Sprint 4 screenshots.
+- Docs, Sprint 4 doc-first (CR-16, FB-17, FB-19): `Complaint.reject_reason` and the reason list with optional details (D1); reassign keeps the category (D2); SA-03 temporary password (D3); Confirm fix at any time and Reopen disabled after 7 days (D4); messages for Confirm, Reopen, Reassign and Rate; Reactivate row; `student_actions()`, `reopen_deadline`, `can_manage_account()` and account state rules; A-01 definitions and the A-02 `resolved=week` filter; A-04/A-05 scope; SA-02/SA-03 fields; VR-13 for every account created in the app; account state badges and Sprint 4 classes; seed offset and additions; C-10 and C-17 no longer kept in view; I-69 to I-87; tag and old-version rules in `CLAUDE.md` and `CONTRIBUTING.md`; ER diagram shows `reject_reason`.
+
+## [0.4-sprint3] - 2026-10
+### Added
 - Sprint 3: optional gender at registration and on the profile with three SVG avatars; gender is only ever seen by its owner, everyone else sees the neutral avatar (CR-13, VR-16; migration `accounts/0002`).
 - Workflow methods on `Complaint`: `start_review`, `verify` (priority, future due date), `reject` (reason), `start_work`, `resolve` (note, optional proof photo, file removed if it fails), `withdraw`, `add_note` (public or internal; also on Resolved). Each checks who acts (VR-02) and the transition (VR-03), and writes history and notifications in one transaction. `allowed_actions(user)` with disabled-button hints, `can_add_note()`, `User.can_act_on_complaint()`.
 - Admin console: A-02 queue (own department, all for the Super Admin) with status, category, priority, overdue and department filters, search and sort; A-03 detail with the five action buttons, inline `<details>` forms, Add note, reporter card and full history; `console:attachment`.

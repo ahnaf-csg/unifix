@@ -191,7 +191,8 @@ td { padding: 10px; border-bottom: 1px solid #eef0f3; vertical-align: middle; }
 
 /* ---------- 8. Status badges and flags (docs/05 §5) ---------- */
 .badge-submitted, .badge-under-review, .badge-verified, .badge-in-progress, .badge-resolved,
-.badge-closed, .badge-reopened, .badge-rejected, .badge-withdrawn {
+.badge-closed, .badge-reopened, .badge-rejected, .badge-withdrawn,
+.badge-active, .badge-suspended, .badge-deleted {
   display: inline-block;
   font-size: 11px;
   font-weight: bold;
@@ -207,6 +208,11 @@ td { padding: 10px; border-bottom: 1px solid #eef0f3; vertical-align: middle; }
 .badge-reopened { background: #fdeadd; color: #b0490c; }
 .badge-rejected { background: #fce6e4; color: #b42318; }
 .badge-withdrawn { background: transparent; color: #475467; border: 1px solid #c8cfda; }
+/* Account states (A-04, A-05, SA-02; Sprint 4), used as badge-{{ account_state }}:
+   the colours of closed, rejected and withdrawn, under their own names. */
+.badge-active { background: #e3f4e9; color: #1a7f4b; }
+.badge-suspended { background: #fce6e4; color: #b42318; }
+.badge-deleted { background: transparent; color: #475467; border: 1px solid #c8cfda; }
 .flag-overdue { color: var(--danger); font-size: 11px; font-weight: bold; }
 .pri-high { color: var(--danger); font-weight: bold; }
 .pri-medium { color: var(--warn); font-weight: bold; }
@@ -370,6 +376,23 @@ form:has(input[name="login_type"][value="staff"]:checked) .tab-panel[data-tab="s
 
 /* ---------- 11d. Notifications (S-05, A-06, S-01) ---------- */
 .notification-unread { background: var(--primary-soft); margin: 0 -16px; padding-left: 16px; padding-right: 16px; border-left: 3px solid var(--primary); }
+
+/* ---------- 11e. Sprint 4 (from docs/mockups/final/mockup.css) ---------- */
+/* A-01: a stat card that is also a link to A-02 filtered. */
+.card-link { display: block; color: inherit; }
+.card-link:hover { text-decoration: none; border-color: #c8cfda; }
+/* Buttons beside a page title (S-04, A-05, SA-03) and under an S-01 list item. */
+.page-actions { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 20px; }
+.page-actions form { margin: 0; }
+.item-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+/* SA-03: one form card of readable width. */
+.form-card { max-width: 560px; }
+.field-label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 6px; }
+/* S-04 Rate: 1-5 as radio buttons styled as buttons; the checked one carries text and background colour. */
+.rating-input { display: flex; gap: 6px; flex-wrap: wrap; }
+.rating-input label { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-weight: bold; cursor: pointer; }
+.rating-input input { width: auto; }
+.rating-input label:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 
 /* ---------- 12. Text helpers ---------- */
 .text-muted { color: var(--muted); }

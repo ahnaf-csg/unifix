@@ -67,6 +67,8 @@
   </div>
   <div class="filters-buttons">
     <label class="filter-check"><input type="checkbox" name="overdue" value="1"{% if overdue %} checked{% endif %}> Overdue only</label>
+    {# Sprint 4: opened by the A-01 "Resolved this week" card (CR-16). #}
+    <label class="filter-check"><input type="checkbox" name="resolved" value="week"{% if resolved_week %} checked{% endif %}> Resolved in the last 7 days</label>
     <button class="btn btn-primary" type="submit">Apply</button>
     <a href="{% url 'console:queue' %}">Reset</a>
   </div>

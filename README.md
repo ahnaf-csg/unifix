@@ -5,7 +5,7 @@ Students report campus issues with photo, video or PDF evidence; complaints are 
 
 **Team:** Sami Mohammad Abdullah, Ahnaf Tazwar Unmesh
 **Stack:** Django, Django templates, vanilla CSS/JS, SQLite (development)
-**Status:** Sprint 1 released as `v0.2-sprint1`; Sprint 2 (complaint submission and student pages) released as `v0.3-sprint2`; Sprint 3 (admin console and complaint lifecycle up to Resolved) in progress on `feature/sprint-3`
+**Status:** Sprint 1 released as `v0.2-sprint1`; Sprint 2 (complaint submission and student pages) released as `v0.3-sprint2`; Sprint 3 (admin console and complaint lifecycle up to Resolved) released as `v0.4-sprint3`; Sprint 4 (confirm, reopen, rate, reassign, reject reasons, A-01 cards and tables, student records and user accounts) on `feature/sprint-4`, awaiting review
 
 ## Documentation
 

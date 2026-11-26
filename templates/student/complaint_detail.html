@@ -2,7 +2,8 @@
 {% block title %}{{ complaint.tracking_id }}{% endblock %}
 {% block content %}
 {# S-04 Complaint detail. Full view for the reporter; limited view for a supporter (VR-01): #}
-{# no description, reporter or files. Withdraw since Sprint 3; Confirm, Reopen and Rate in Sprint 4. #}
+{# no description, reporter or files. Withdraw since Sprint 3; Confirm fix, Reopen and Rate #}
+{# since Sprint 4, from complaint.student_actions(user) (VR-03, VR-06, VR-10, D4). #}
 <div class="breadcrumb"><a href="{% url 'student:complaint_list' %}">My complaints</a> / {{ complaint.tracking_id }}</div>
 <div class="page-head">
   <div>
@@ -24,6 +25,62 @@
       </form>
     </details>
   {% endif %}
+  {% if buttons %}
+    <div class="page-actions">
+      {% if buttons.confirm %}
+        <form method="post" action="{% url 'student:complaint_action' complaint.tracking_id 'confirm' %}">
+          {% csrf_token %}
+          <button class="btn btn-primary" type="submit">Confirm fix</button>
+        </form>
+      {% endif %}
+      {% if buttons.reopen %}
+        {% if buttons.reopen.enabled %}
+          <details class="action-form"{% if open_action == "reopen" %} open{% endif %}>
+            <summary class="btn btn-danger">Reopen</summary>
+            <form method="post" action="{% url 'student:complaint_action' complaint.tracking_id 'reopen' %}" novalidate>
+              {% csrf_token %}
+              <p>Still not fixed? You can reopen until <strong>{{ complaint.reopen_deadline|date:"j M Y" }}</strong> (7 days after it was resolved).</p>
+              {% for error in reopen_form.non_field_errors %}<div class="alert-error">{{ error }}</div>{% endfor %}
+              <div class="form-field">
+                <label for="{{ reopen_form.reason.id_for_label }}">Reason</label>
+                {{ reopen_form.reason }}
+                <div class="form-help">Required. {{ complaint.department.name }} sees this reason.</div>
+                {% for error in reopen_form.reason.errors %}<div class="form-error">{{ error }}</div>{% endfor %}
+              </div>
+              <button class="btn btn-danger" type="submit">Reopen complaint</button>
+            </form>
+          </details>
+        {% else %}
+          <div class="action">
+            <button class="btn" type="button" disabled>Reopen</button>
+            <div class="action-hint">{{ buttons.reopen.hint }}</div>
+          </div>
+        {% endif %}
+      {% endif %}
+      {% if buttons.rate %}
+        <details class="action-form"{% if open_action == "rate" %} open{% endif %}>
+          <summary class="btn btn-primary">Rate</summary>
+          <form method="post" action="{% url 'student:complaint_action' complaint.tracking_id 'rate' %}" novalidate>
+            {% csrf_token %}
+            {% for error in rate_form.non_field_errors %}<div class="alert-error">{{ error }}</div>{% endfor %}
+            <div class="form-field">
+              <span class="field-label" id="stars-label">How was the service?</span>
+              <div class="rating-input" role="radiogroup" aria-labelledby="stars-label">
+                {% for radio in rate_form.stars %}<label>{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}
+              </div>
+              <div class="form-help">1 = poor, 5 = excellent. You can rate once.</div>
+              {% for error in rate_form.stars.errors %}<div class="form-error">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="form-field">
+              <label for="{{ rate_form.comment.id_for_label }}">{{ rate_form.comment.label }}</label>
+              {{ rate_form.comment }}
+            </div>
+            <button class="btn btn-primary" type="submit">Submit rating</button>
+          </form>
+        </details>
+      {% endif %}
+    </div>
+  {% endif %}
 </div>
 
 <div class="row">
@@ -35,6 +92,7 @@
       <dt>Reported</dt><dd>{{ complaint.created_at|date:"j M Y" }}</dd>
       {% if complaint.due_date %}<dt>Due date</dt><dd>{{ complaint.due_date|date:"j M Y" }}{% if complaint.is_overdue %} <span class="flag-overdue">Overdue</span>{% endif %}</dd>{% endif %}
       <dt>Students affected</dt><dd>{{ complaint.affected_count }}</dd>
+      {% if rating %}<dt>Your rating</dt><dd><strong>{{ rating.stars }} ★</strong>{% if rating.comment %}<div class="text-muted">{{ rating.comment }}</div>{% endif %}</dd>{% endif %}
     </dl>
 
     {% if full_view %}
@@ -60,6 +118,7 @@
         <li>
           <strong>{{ entry.action }}</strong> <span class="text-muted">· {{ entry.actor }}</span>
           <div class="text-muted">{{ entry.created_at|date:"j M Y, H:i" }}</div>
+          {% if entry.detail %}<div class="text-muted">{{ entry.detail }}</div>{% endif %}
           {% if entry.note %}<div class="timeline-note">{{ entry.note|linebreaksbr }}</div>{% endif %}
         </li>
       {% endfor %}

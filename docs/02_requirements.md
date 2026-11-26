@@ -38,14 +38,14 @@ Departments and categories are configured through Django's built-in admin panel 
 | C-07 | Resolution with proof | Mark resolved requires a resolution note; a proof-of-fix photo is optional. |
 | C-08 | Status history | Every action creates a history record (who, what, when, note). Notes can be public (visible to the student) or internal (admins only). |
 | C-09 | Confirm or reopen | The student confirms the fix (Closed) or reopens within 7 days of resolution with a reason (Reopened). |
-| C-10 | Withdraw | The student can withdraw a complaint while it is still Submitted. *(Keep in view)* |
+| C-10 | Withdraw | The student can withdraw a complaint while it is still Submitted. |
 | C-11 | In-app notifications | The reporter is notified on every status change, reassignment and public note; department admins are notified of new, reassigned-in, withdrawn, reopened, closed and rated complaints in their department (see `03_workflow.md` §4). |
-| C-12 | User records | Super Admin: view, edit, suspend, delete (soft) any account. Dept Admin: view students and their complaint history (read-only). |
+| C-12 | User records | Super Admin: add admins; view, edit, suspend, reactivate, delete (soft) any account except their own. Dept Admin: view students who filed in their department and their complaint history in that department (read-only). |
 | C-13 | Super Admin complaint control | Acts on any complaint and reassigns complaints between departments with a reason. |
 | C-14 | Dashboards and reports | Student home, Dept Admin dashboard and Super Admin reports (see section 4). |
 | C-15 | Profile | Edit name, phone and optional gender (male, female, other, prefer not to say); change password. Each user has a simple default avatar (VR-16). |
 | C-16 | Setup | Departments and categories managed in the Django admin panel (Super Admin accounts have `is_staff` and `is_superuser`). |
-| C-17 | Student rating | After closing, the student rates the resolution 1–5 stars with an optional comment, once per complaint. *(Keep in view)* |
+| C-17 | Student rating | After closing, the student rates the resolution 1–5 stars with an optional comment, once per complaint. |
 | C-18 | Search | Role-scoped search bar in the top bar (see `04_screens.md` §Search). An exact tracking ID opens the complaint directly. |
 
 ## 4. Dashboard Contents
@@ -58,7 +58,7 @@ Departments and categories are configured through Django's built-in admin panel 
 
 Charts are static (no animation, no JavaScript): plain CSS bars, horizontal for counts and times, columns for trends (CR-15). The Super Admin's own dashboard is A-01 showing all departments.
 
-**Metric definitions:** New = complaints in `submitted`; Resolved this week = `resolved_at` in the last 7 days; average resolution time = mean of (`resolved_at` − `created_at`) in days for complaints resolved in the selected period; average rating = mean `stars`; overdue as in `03_workflow.md` §5.
+**Metric definitions:** New = complaints in `submitted`; In progress = complaints in `in_progress`; Resolved this week = `resolved_at` in the last 7 days, whatever the status is now (the card opens A-02 with `?status=all&resolved=week`, so the count equals the rows, CR-16); Due in next 3 days = due date from today to today + 3 inclusive, status `verified`, `in_progress` or `reopened`; Most supported = open complaints with at least one supporter, by students affected; average resolution time = mean of (`resolved_at` − `created_at`) in days for complaints resolved in the selected period; average rating = mean `stars`; overdue as in `03_workflow.md` §5.
 
 ## 5. Optional Features
 
@@ -92,7 +92,7 @@ Charts are static (no animation, no JavaScript): plain CSS bars, horizontal for 
 | VR-10 | A complaint can be rated once, only by its reporter, and only when Closed. |
 | VR-11 | Suspended and deleted accounts cannot log in. |
 | VR-12 | Only the Super Admin can edit, suspend or delete users, and reassign complaints. |
-| VR-13 | Registration requires an `@northsouth.edu` email address that is not already registered. |
+| VR-13 | Registration requires an `@northsouth.edu` email address that is not already registered. Every account created in the app (P-02 registration, SA-03 Add/edit user) uses an `@northsouth.edu` address (CR-16); the Django admin and `createsuperuser` are not checked (`07`). |
 | VR-14 | Search results only include records the user is allowed to see (VR-01, VR-02). |
 | VR-15 | Login is refused when the chosen login type does not match the account role (Student tab: `student`; Staff tab: `dept_admin`, `super_admin`). Inactive accounts see "Account inactive" first (VR-11). |
 | VR-16 | Gender is visible only to its owner; other users only ever see the neutral avatar. Admin pages, reports and filters never show or use gender. |

@@ -1,23 +1,78 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-{# A-01 Dashboard: placeholder with a link to the queue until Sprint 4 (cards, tables and charts) #}
-<h1 class="page-title">Dashboard</h1>
-<p class="page-sub">{% if user.is_super_admin %}All departments{% else %}{{ user.department.name }}{% endif %} · cards, tables and charts arrive in Sprint 4.</p>
-<p class="section"><a class="btn btn-primary" href="{% url 'console:queue' %}">Go to complaint queue</a></p>
-<div class="card">
-  <h2>Categories routed to {% if user.is_super_admin %}each department{% else %}your department{% endif %}</h2>
-  <table>
-    <tr><th>Department</th><th>Code</th><th>Categories</th></tr>
-    {% for department in departments %}
-      <tr>
-        <td>{{ department.name }}</td>
-        <td class="text-mono">{{ department.code }}</td>
-        <td>{% for category in department.categories.all %}{{ category.name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-muted">None yet</span>{% endfor %}</td>
-      </tr>
-    {% empty %}
-      <tr><td colspan="3" class="text-muted">No departments yet. Add them in the Django admin panel.</td></tr>
-    {% endfor %}
-  </table>
+{# A-01 Dashboard: cards and tables (Sprint 4, C-14); charts follow in Sprint 5. #}
+{# Own department for a Dept Admin, all departments for the Super Admin (VR-02). No gender anywhere (VR-16). #}
+{# Each card links to the A-02 list whose rows it counts (docs/02 §4, docs/04 A-01). #}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Dashboard</h1>
+    <p class="page-sub">{% if user.is_super_admin %}All departments{% else %}{{ user.department.name }}{% endif %} · as of {{ today|date:"j M Y" }}</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'console:queue' %}">Open complaint queue</a>
 </div>
+
+<div class="row">
+  <a class="card card-stat card-link" href="{% url 'console:queue' %}?status=submitted">
+    <div class="stat-label">New</div>
+    <div class="stat-value">{{ new_count }}</div>
+    <div class="stat-note">Submitted, not reviewed yet</div>
+  </a>
+  <a class="card card-stat card-link" href="{% url 'console:queue' %}?status=in_progress">
+    <div class="stat-label">In progress</div>
+    <div class="stat-value">{{ in_progress_count }}</div>
+    <div class="stat-note">Work started</div>
+  </a>
+  <a class="card card-stat card-link" href="{% url 'console:queue' %}?overdue=1">
+    <div class="stat-label">Overdue</div>
+    <div class="stat-value">{{ overdue_count }}</div>
+    <div class="stat-note">Past the due date</div>
+  </a>
+  <a class="card card-stat card-link" href="{% url 'console:queue' %}?status=all&amp;resolved=week">
+    <div class="stat-label">Resolved this week</div>
+    <div class="stat-value">{{ resolved_week_count }}</div>
+    <div class="stat-note">Last 7 days</div>
+  </a>
+  <a class="card card-stat card-link" href="{% url 'console:queue' %}?status=closed">
+    <div class="stat-label">Average rating</div>
+    <div class="stat-value">{% if rating_count %}{{ rating_average|floatformat:1 }}{% else %}–{% endif %}</div>
+    <div class="stat-note">{% if rating_count %}{{ rating_count }} rating{{ rating_count|pluralize }}{% else %}No ratings yet{% endif %}</div>
+  </a>
+</div>
+
+<div class="row section">
+  <div class="card">
+    <div class="card-head"><h2>Overdue (by due date)</h2><a href="{% url 'console:queue' %}?overdue=1">View all</a></div>
+    {% include "console/dashboard_table.html" with rows=overdue_rows empty="Nothing is overdue." %}
+  </div>
+  <div class="card">
+    <h2>Due in next 3 days</h2>
+    {% include "console/dashboard_table.html" with rows=due_soon_rows empty="Nothing is due in the next 3 days." %}
+  </div>
+</div>
+
+<div class="card section">
+  <h2>Most supported</h2>
+  {% if most_supported_rows %}
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Tracking ID</th><th>Title</th><th>Status</th><th>Affected</th></tr></thead>
+        <tbody>
+          {% for c in most_supported_rows %}
+            <tr>
+              <td><a class="text-mono" href="{% url 'console:complaint_detail' c.tracking_id %}">{{ c.tracking_id }}</a></td>
+              <td><a href="{% url 'console:complaint_detail' c.tracking_id %}">{{ c.title }}</a>{% if user.is_super_admin %}<div class="text-muted">{{ c.department.name }}</div>{% endif %}</td>
+              <td>{% include "partials/status_badge.html" with complaint=c %}</td>
+              <td>{{ c.supporters|add:1 }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted">No open complaint has a "Me too" yet.</p>
+  {% endif %}
+</div>
+
+<p class="form-help section">Charts (by status, by category, weekly trend) arrive in Sprint 5.</p>
 {% endblock %}

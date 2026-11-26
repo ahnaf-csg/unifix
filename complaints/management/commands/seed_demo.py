@@ -7,12 +7,15 @@ email, and complaints by reporter and title, so nothing is duplicated; demo
 passwords are reset each run.
 
 Sprint 1 seeds departments, categories and accounts. Sprint 2 adds complaints
-in every status (docs/05 §7). From Sprint 3 every step runs through the real
-Complaint methods (submit, support, start_review, verify, reject, start_work,
-resolve, withdraw, add_note), so files, history and notifications are exactly
-what the app writes. Confirm and reopen are written directly until their
-methods are built in Sprint 4. All times are counted back from today, so
-overdue examples stay overdue.
+in every status (docs/05 §7). Every step runs through the real Complaint
+methods (submit, support, start_review, verify, reject, start_work, resolve,
+withdraw, add_note, and from Sprint 4 confirm and reopen), so files, history
+and notifications are exactly what the app writes. All times are counted back
+from today, so overdue examples stay overdue.
+
+Sprint 4 (CR-16) moves that timeline TIMELINE_OFFSET_DAYS further back and then
+adds the four steps the final mockups rely on, on the day the command runs
+(docs/mockups/final/README.md).
 """
 
 import struct
@@ -27,11 +30,19 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User
-from complaints.models import Category, Complaint, Department
+from complaints.models import Category, Complaint, Department, Rating
 from notifications.models import Notification
 
 # One shared password for every demo account (local development only).
 DEMO_PASSWORD = "unifix-demo-2026"
+
+# The final mockups (CR-15) show the demo data four days after the seed events,
+# with the Sprint 4 additions made on the day they are viewed. So every "days
+# ago" in COMPLAINTS gets this many extra days and every due date this many
+# fewer: a fresh seed then shows exactly the mockup figures (UF-0001 can still
+# be reopened for 2 more days, UF-0011 and UF-0014 are overdue, UF-0004 is due
+# today). The additions in add_sprint4_steps() are not shifted (docs/05 §7, I-79).
+TIMELINE_OFFSET_DAYS = 4
 
 # (code, name, [(category name, requires_attachment), ...])  docs/05 §7
 DEPARTMENTS = [
@@ -79,7 +90,8 @@ STUDENTS = [
 #   steps: (action, days ago, actor, note, extra) after the submission, where
 #          actor is "admin" (the department's admin), "super" or "reporter",
 #          and extra holds verify's priority and due date (days from today),
-#          "internal" for a note, or "proof" for a proof photo on resolve,
+#          reject's reason code, "internal" for a note, or "proof" for a proof
+#          photo on resolve (a reject or reopen note is its details or reason),
 #   supporters: (email prefix, days ago).
 # Between them they show every status, an overdue and a reopened complaint,
 # and duplicate matches for the S-02 demo (NAC 512 projector, SAC 304 AC).
@@ -169,7 +181,8 @@ COMPLAINTS = [
         "submitted": 6, "files": ["photo"],
         "steps": [
             ("start_review", 5.8, "admin", "", {}),
-            ("reject", 5.5, "admin", "The plaza is cleaned on a fixed schedule; this is not a fault report.", {}),
+            ("reject", 5.5, "admin", "The plaza is cleaned on a fixed schedule; this is not a fault report.",
+             {"reason": "invalid"}),
         ],
     },
     {
@@ -305,11 +318,12 @@ class Command(BaseCommand):
             self.make_user(email, full_name, User.Role.STUDENT, student_id=student_id)
 
         created = sum(self.seed_complaint(spec) for spec in COMPLAINTS)
+        added = self.add_sprint4_steps()
 
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {Department.objects.count()} departments, {Category.objects.count()} categories, "
-            f"{User.objects.count()} users and {created} new complaints "
-            f"({Complaint.objects.count()} in total). Demo password: {DEMO_PASSWORD}"
+            f"{User.objects.count()} users, {created} new complaints "
+            f"({Complaint.objects.count()} in total) and {added} new Sprint 4 steps. Demo password: {DEMO_PASSWORD}"
         ))
 
     def make_user(self, email, full_name, role, department=None, student_id=None):
@@ -342,7 +356,7 @@ class Command(BaseCommand):
             else SimpleUploadedFile(f"report_{number}.pdf", sample_pdf(spec["title"]))
             for number, kind in enumerate(spec["files"], start=1)
         ]
-        with clock_at(now - timedelta(days=spec["submitted"])):
+        with clock_at(now - timedelta(days=spec["submitted"] + TIMELINE_OFFSET_DAYS)):
             complaint = Complaint.submit(
                 reporter=reporter,
                 category=Category.objects.get(name=spec["category"]),
@@ -357,7 +371,7 @@ class Command(BaseCommand):
         events = [(step[1], "step", step) for step in spec["steps"]]
         events += [(days, "support", email) for email, days in spec.get("supporters", [])]
         for days, kind, item in sorted(events, key=lambda event: -event[0]):  # oldest first
-            with clock_at(now - timedelta(days=days)):
+            with clock_at(now - timedelta(days=days + TIMELINE_OFFSET_DAYS)):
                 if kind == "support":
                     complaint.support(User.objects.get(email=f"{item}@northsouth.edu"))
                 else:
@@ -368,16 +382,17 @@ class Command(BaseCommand):
         """Run one workflow step through the Complaint method (docs/05 action mapping)."""
         action, _, actor_key, note, extra = step
         actor = {
-            "admin": User.objects.filter(role=User.Role.DEPT_ADMIN, department=complaint.department).first(),
+            "admin": self.department_admin(complaint),
             "super": User.objects.get(role=User.Role.SUPER_ADMIN, email=SUPER_ADMIN[0]),
             "reporter": complaint.reporter,
         }[actor_key]
         if action == "start_review":
             complaint.start_review(actor)
         elif action == "verify":
-            complaint.verify(actor, extra["priority"], today + timedelta(days=extra["due"]))
+            due = today + timedelta(days=extra["due"] - TIMELINE_OFFSET_DAYS)
+            complaint.verify(actor, extra["priority"], due)
         elif action == "reject":
-            complaint.reject(actor, note)
+            complaint.reject(actor, extra["reason"], note)
         elif action == "start_work":
             complaint.start_work(actor, note)
         elif action == "resolve":
@@ -387,28 +402,54 @@ class Command(BaseCommand):
             complaint.withdraw(actor)
         elif action == "note":
             complaint.add_note(actor, note, is_internal=extra.get("internal", False))
-        elif action in ("close", "reopen"):
-            self.student_step(complaint, action, actor, note)
+        elif action == "close":
+            complaint.confirm(actor)  # Sprint 4: the real method, no more direct writes
+        elif action == "reopen":
+            complaint.reopen(actor, note)
 
-    def student_step(self, complaint, action, student, note):
-        """Confirm fix or Reopen, written as docs/03 §4 describes them.
+    def department_admin(self, complaint):
+        return User.objects.filter(role=User.Role.DEPT_ADMIN, department=complaint.department).first()
 
-        Sprint 4 replaces this with complaint.confirm() and complaint.reopen().
-        """
-        from_status = complaint.status
-        if action == "close":
-            complaint.status = Complaint.Status.CLOSED
-            complaint.closed_at = timezone.now()
-            message, event = f"{complaint.tracking_id} was closed by the student", Notification.Event.STATUS_CHANGED
-        else:
-            complaint.status = Complaint.Status.REOPENED
-            complaint.reopen_count += 1
-            message, event = f"{complaint.tracking_id} was reopened", Notification.Event.REOPENED
-        complaint.save(update_fields=["status", "closed_at", "reopen_count", "updated_at"])
-        complaint.updates.create(
-            actor=student, action=action, from_status=from_status, to_status=complaint.status, note=note
-        )
-        Notification.objects.bulk_create(
-            Notification(recipient=admin, complaint=complaint, event=event, message=message)
-            for admin in complaint.department_admins()
-        )
+    # --- Sprint 4 additions (docs/mockups/final/README.md, CR-16) -----------
+
+    def add_sprint4_steps(self):
+        """The four additions the final mockups rely on, made today through the
+        real methods. Each checks the state first, so a second run adds nothing.
+        Returns the number of steps run."""
+        now = timezone.now()
+        today = timezone.localdate()
+        added = 0
+
+        # 4. UF-0012 (Projector remote missing): Start review by the IT Services admin.
+        remote = self.demo_complaint("farzana.akter", "Projector remote missing")
+        if remote.status == Complaint.Status.SUBMITTED:
+            with clock_at(now - timedelta(minutes=30)):
+                remote.start_review(self.department_admin(remote))
+            added += 1
+
+        # 2. UF-0013 (Power socket sparks, Closed): 4 stars from its reporter.
+        socket = self.demo_complaint("zubair.ahmed", "Power socket sparks")
+        if socket.status == Complaint.Status.CLOSED and not Rating.objects.filter(complaint=socket).exists():
+            with clock_at(now - timedelta(minutes=20)):
+                socket.rate(socket.reporter, 4, "Fixed the same day. Thank you.")
+            added += 1
+
+        # 3. Arif Mahmud is suspended. make_user() resets demo accounts to active
+        # on every run, so this runs every time and only restores the same state.
+        arif = User.objects.get(email="arif.mahmud@northsouth.edu")
+        if arif.account_state == User.AccountState.ACTIVE:
+            arif.suspend()
+
+        # 1. UF-0003 (Broken chair armrest): verified by the Facilities admin,
+        # Medium, due today + 2. Rafiq has read his older notifications first,
+        # so his bell shows only this one (as in the student mockups).
+        chair = self.demo_complaint("rafiq.hasan", "Broken chair armrest")
+        if chair.status == Complaint.Status.UNDER_REVIEW:
+            Notification.objects.filter(recipient=chair.reporter, is_read=False).update(is_read=True)
+            with clock_at(now - timedelta(minutes=10)):
+                chair.verify(self.department_admin(chair), Complaint.Priority.MEDIUM, today + timedelta(days=2))
+            added += 1
+        return added
+
+    def demo_complaint(self, reporter_prefix, title):
+        return Complaint.objects.get(reporter__email=f"{reporter_prefix}@northsouth.edu", title=title)

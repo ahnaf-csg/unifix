@@ -14,6 +14,18 @@
 - Commit messages start with the ID: `C-05: add verify action and form`.
 - Small commits, one logical change each.
 
+## Merging and tags
+
+A sprint branch is merged into `main` and tagged in **one chained command**. The tests run before and after the merge, so any failure stops everything before the tag or the push, and a tag always sits on a tested merge commit in `main` (`docs/07`). Run it only after review, with `verify_docs.py` passing:
+
+```
+source .venv/Scripts/activate && git checkout feature/sprint-N && python manage.py test && git checkout main && git merge --no-ff feature/sprint-N -m "Merge feature/sprint-N (CR-xx)" && python manage.py migrate && python manage.py test && git tag -a v0.N-sprintN -m "Sprint N" && git push origin main && git push origin v0.N-sprintN
+```
+
+- Checking out `main` to merge (inside this command) is the only branch switch allowed in the main folder. Older versions run only in separate copies (`unifix-demo`, `unifix-s1` … `unifix-s3`), each with its own database and `media/`; never swap database files.
+- Only Ahnaf runs this command, never Claude Code.
+- `main` and the new tag are pushed by name, never with `--tags`, so `update-1-release` (on `update-1`, for the Update 1 presentation, the one exception) is never pushed again by accident. Never create, move or delete a tag on its own.
+
 ## Database
 
 - Every model change gets a new migration (`python manage.py makemigrations`).

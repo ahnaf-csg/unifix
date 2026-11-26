@@ -377,3 +377,102 @@ class GenderAndAvatarTests(TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertNotContains(response, "gender")
             self.assertNotContains(response, "Gender")
+
+
+# --- Sprint 4: account state rules (C-12, VR-11, VR-12) ------------------------
+
+
+class AccountStateTests(TestCase):
+    """TC-97 (model part): start states, deleted is final, self-protection, sign-out."""
+
+    def setUp(self):
+        self.boss = make_user("boss@northsouth.edu", User.Role.SUPER_ADMIN)
+        self.student = make_user("s@northsouth.edu")
+
+    def test_tc97_account_state_rules_and_self_protection(self):
+        from django.core.exceptions import ValidationError
+
+        from .permissions import can_manage_account
+
+        with self.assertRaisesMessage(ValidationError, "Only suspended accounts can be reactivated."):
+            self.student.reactivate()
+        self.student.suspend()
+        with self.assertRaisesMessage(ValidationError, "Only active accounts can be suspended."):
+            self.student.suspend()
+        self.student.soft_delete()  # suspended → deleted is allowed
+        self.assertEqual((self.student.account_state, self.student.is_active), ("deleted", False))
+        for method in ["suspend", "reactivate", "soft_delete"]:  # deleted is final in the console
+            with self.subTest(method=method):
+                with self.assertRaises(ValidationError):
+                    getattr(self.student, method)()
+        self.assertEqual(User.objects.get(pk=self.student.pk).account_state, "deleted")
+
+        department = Department.objects.create(name="IT Services", code="IT")
+        it_admin = make_user("it@northsouth.edu", User.Role.DEPT_ADMIN, department=department)
+        second_boss = make_user("boss2@northsouth.edu", User.Role.SUPER_ADMIN)
+        self.assertTrue(can_manage_account(self.boss, self.student))
+        self.assertTrue(can_manage_account(self.boss, it_admin))
+        self.assertTrue(can_manage_account(self.boss, second_boss))
+        self.assertFalse(can_manage_account(self.boss, self.boss))  # never one's own account
+        self.assertFalse(can_manage_account(it_admin, self.student))  # VR-12
+        self.assertFalse(can_manage_account(self.student, it_admin))
+
+    def test_tc97_suspended_while_signed_in_is_signed_out_on_next_request(self):
+        # VR-11 through role_required() in accounts/permissions.py. The console
+        # Suspend button (console:user_state) is added to this test after the
+        # halfway checkpoint, when the view exists.
+        self.client.force_login(self.student)
+        self.assertEqual(self.client.get(reverse("student:home")).status_code, 200)
+        self.student.suspend()
+        response = self.client.get(reverse("student:home"))
+        self.assertRedirects(response, reverse("accounts:login"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+
+class ConsoleAccountStateTests(TestCase):
+    """TC-97 (console part): Suspend / Reactivate / Delete by POST, and the student signed out
+    on the next request, including /profile/ and /notifications/ (VR-11, VR-12)."""
+
+    def setUp(self):
+        self.boss = make_user("boss@northsouth.edu", User.Role.SUPER_ADMIN)
+        self.student = make_user("s@northsouth.edu")
+
+    def state(self, user, action):
+        return reverse("console:user_state", args=[user.pk, action])
+
+    def test_tc97_console_suspend_signs_the_student_out_on_the_next_request(self):
+        from django.test import Client
+
+        boss = Client()
+        boss.force_login(self.boss)
+        for url in [reverse("student:home"), reverse("accounts:profile"), reverse("notifications:list")]:
+            with self.subTest(url=url):
+                student = Client()
+                student.force_login(self.student)
+                self.assertEqual(student.get(url).status_code, 200)
+                response = boss.post(self.state(self.student, "suspend"))
+                self.assertRedirects(response, reverse("console:student_detail", args=[self.student.pk]))
+                response = student.get(url, follow=True)
+                self.assertRedirects(response, reverse("accounts:login"))
+                self.assertContains(response, "Account inactive")
+                self.assertNotIn("_auth_user_id", student.session)
+                boss.post(self.state(self.student, "reactivate"))
+                self.assertEqual(User.objects.get(pk=self.student.pk).account_state, "active")
+
+    def test_tc97_console_state_rules(self):
+        department = Department.objects.create(name="IT Services", code="IT")
+        it_admin = make_user("it@northsouth.edu", User.Role.DEPT_ADMIN, department=department)
+        self.client.force_login(it_admin)
+        self.assertEqual(self.client.post(self.state(self.student, "suspend")).status_code, 403)  # VR-12
+        self.client.force_login(self.boss)
+        self.assertEqual(self.client.get(self.state(self.student, "suspend")).status_code, 405)
+        self.assertEqual(self.client.post(self.state(self.student, "promote")).status_code, 404)
+        self.assertEqual(self.client.post(self.state(self.boss, "suspend")).status_code, 403)  # own account
+        self.assertEqual(User.objects.get(pk=self.boss.pk).account_state, "active")
+        response = self.client.post(self.state(it_admin, "delete"), follow=True)
+        self.assertRedirects(response, reverse("console:user_edit", args=[it_admin.pk]))
+        self.assertContains(response, "account was deleted")
+        self.assertNotContains(response, "/reactivate/")  # deleted is final in the console
+        response = self.client.post(self.state(it_admin, "reactivate"), follow=True)
+        self.assertContains(response, "Only suspended accounts can be reactivated.")
+        self.assertEqual(User.objects.get(pk=it_admin.pk).account_state, "deleted")

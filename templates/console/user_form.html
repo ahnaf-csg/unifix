@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{% if target %}Edit {{ target.full_name }}{% else %}Add admin{% endif %}{% endblock %}
+{% block content %}
+{# SA-03 Add admin / Edit user (C-12): Super Admin only (VR-12). Add admin sets a temporary password (D3). #}
+{# Suspend / Reactivate / Delete only when editing, never on one's own account (can_manage_account). #}
+<div class="breadcrumb"><a href="{% url 'console:user_list' %}">Users</a> / {% if target %}{{ target.full_name }}{% else %}Add admin{% endif %}</div>
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{% if target %}Edit {{ target.full_name }}{% else %}Add admin{% endif %}</h1>
+    <p class="page-sub">
+      {% if target %}
+        {{ target.get_role_display }} <span class="badge-{{ target.account_state }}">{{ target.get_account_state_display }}</span>
+      {% else %}
+        Staff accounts are created here; students register themselves.
+      {% endif %}
+    </p>
+  </div>
+  {% if target %}
+    <div class="page-actions">
+      {% include "console/account_actions.html" %}
+    </div>
+  {% endif %}
+</div>
+
+<div class="card form-card">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "console/action_fields.html" with form=form %}
+    {% if target %}
+      <p class="form-help">The password and the account state are not changed here.</p>
+    {% endif %}
+    <button class="btn btn-primary" type="submit">Save</button>
+    <a href="{% if target and target.is_student %}{% url 'console:student_detail' target.pk %}{% else %}{% url 'console:user_list' %}{% endif %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

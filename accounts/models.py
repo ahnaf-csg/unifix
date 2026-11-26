@@ -150,16 +150,28 @@ class User(AbstractUser):
         super().save(*args, **kwargs)
 
     # --- Account state (C-12, used by the Super Admin from Sprint 4) -----
+    #
+    # Who may call these (VR-12, not on one's own account) is checked by
+    # accounts.permissions.can_manage_account(); here only the starting state.
 
     def suspend(self):
-        self.account_state = self.AccountState.SUSPENDED
-        self.save()
+        """Active → suspended. The user is signed out on their next request (VR-11)."""
+        self._change_state([self.AccountState.ACTIVE], self.AccountState.SUSPENDED, "Only active accounts can be suspended.")
 
     def reactivate(self):
-        self.account_state = self.AccountState.ACTIVE
-        self.save()
+        """Suspended → active. A deleted account is final in the console (docs/07)."""
+        self._change_state([self.AccountState.SUSPENDED], self.AccountState.ACTIVE, "Only suspended accounts can be reactivated.")
 
     def soft_delete(self):
-        # Keeps the row so complaint history stays intact (docs/07).
-        self.account_state = self.AccountState.DELETED
-        self.save()
+        """Active or suspended → deleted. Keeps the row so complaint history stays intact (docs/07)."""
+        self._change_state(
+            [self.AccountState.ACTIVE, self.AccountState.SUSPENDED],
+            self.AccountState.DELETED,
+            "This account is already deleted.",
+        )
+
+    def _change_state(self, allowed_from, new_state, error):
+        if self.account_state not in allowed_from:
+            raise ValidationError(error)
+        self.account_state = new_state
+        self.save()  # save() keeps is_active in step

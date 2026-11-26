@@ -1,6 +1,6 @@
-# UniFix Screenshots (Sprint 3)
+# UniFix Screenshots (Sprints 3 and 4)
 
-Evidence of the current interface, taken from the local development server with fresh `seed_demo` data (headless Chrome, 1366 px wide; phone shots at 375 px, 2x). Branch `feature/sprint-3`, October 2026. Since Sprint 3 every page has the NSU Navy top bar and sidebar (CR-14), so the Sprint 2 shots were retaken; only the Django admin shots (`admin/04` to `admin/07`) are from Sprint 2, because the Django admin is unchanged.
+Evidence of the current interface, taken from the local development server with fresh `seed_demo` data (headless Chrome, 1366 px wide; phone shots at 375 px, 2x). Branch `feature/sprint-3`, October 2026. **Sprint 4** (branch `feature/sprint-4`, November 2026): the shots marked *(Sprint 4)* were taken after a database reset (`db.sqlite3` and `media/` deleted, `migrate`, `seed_demo`), with the same headless Chrome sizes; the S-01 and A-01 shots were retaken. The A-03 shots `admin/11` to `17` and `20` were retaken in Sprint 4 too, in the same states, so they show the "View student record" link to A-05 and the Sprint 4 seed dates (`TIMELINE_OFFSET_DAYS`, `docs/05` §7). Since Sprint 3 every page has the NSU Navy top bar and sidebar (CR-14), so the Sprint 2 shots were retaken; only the Django admin shots (`admin/04` to `admin/07`) are from Sprint 2, because the Django admin is unchanged.
 
 Demo accounts: see the README ("Demo accounts").
 
@@ -28,20 +28,24 @@ Demo accounts: see the README ("Demo accounts").
 | `student/09-detail-reporter-full-view.png` | S-04 full view for the reporter: evidence, proof of fix (C-07), timeline by department |
 | `student/10-detail-supporter-limited-view.png` | S-04 limited view for a supporter: no description, files or names (VR-01) |
 | `student/11-profile.png` | S-06 Profile with own avatar and the optional gender field (CR-13, VR-16) |
-| `student/12-phone-home.png` | S-01 at phone width (NFR-05) |
+| `student/12-phone-home.png` | S-01 at phone width (NFR-05) *(Sprint 4: retaken)* |
 | `student/13-phone-duplicate-match.png` | S-02 duplicate check at phone width |
 | `student/14-notifications.png` | S-05 Notifications: unread highlighted, Mark all as read, bell count (C-11) |
 | `student/15-detail-withdraw-confirm.png` | S-04 Withdraw confirmation on a Submitted complaint (C-10) |
 | `student/16-phone-detail-proof-of-fix.png` | S-04 with proof of fix at phone width |
 | `student/17-phone-notifications.png` | S-05 at phone width |
+| `student/18-detail-resolved-confirm-reopen.png` | S-04 Resolved (UF-0001): Confirm fix, Reopen form open with the deadline and a reason (C-09, VR-04, VR-06) *(Sprint 4)* |
+| `student/19-phone-detail-resolved-confirm-reopen.png` | The same at phone width *(Sprint 4)* |
+| `student/20-detail-closed-rate.png` | S-04 Closed (UF-0005): Rate form, 1–5 stars and a comment (C-17, VR-10) *(Sprint 4)* |
+| `student/21-detail-rated.png` | S-04 Closed and rated (UF-0013, Zubair Ahmed): "Your rating 4 ★", no buttons *(Sprint 4)* |
 
 ## Admin (A-01 to A-03, A-06, Django admin)
 
 | File | Shows |
 |---|---|
-| `admin/01-dept-admin-dashboard.png` | A-01 Dept Admin (IT Services) placeholder with "Go to complaint queue" (content in Sprint 4) |
+| `admin/01-dept-admin-dashboard.png` | A-01 Dept Admin (Facilities Management): cards 0 / 1 / 2 / 0 / 4.0, Overdue, Due in next 3 days, Most supported (C-14) *(Sprint 4: retaken)* |
 | `admin/02-dept-admin-student-page-403.png` | A Dept Admin opening a student page gets the friendly 403 |
-| `admin/03-super-admin-dashboard.png` | A-01 Super Admin placeholder (all departments) |
+| `admin/03-super-admin-dashboard.png` | A-01 Super Admin, all departments: 2 / 2 / 4 / 1 / 4.0, rows with their department *(Sprint 4: retaken)* |
 | `admin/04-django-admin-home.png` | `/django-admin/` home (C-16) *(Sprint 2)* |
 | `admin/05-django-admin-complaints.png` | Seeded complaints, read-only list *(Sprint 2)* |
 | `admin/06-django-admin-complaint-readonly.png` | One complaint with its files, history and supporters, view only *(Sprint 2)* |
@@ -49,16 +53,27 @@ Demo accounts: see the README ("Demo accounts").
 | `admin/08-queue-dept-admin.png` | A-02 queue (IT Services): open complaints, soonest due first, filters |
 | `admin/09-queue-overdue-filter.png` | A-02 "Overdue only" (Facilities Management): overdue rows flagged |
 | `admin/10-queue-super-admin-all.png` | A-02 for the Super Admin: all departments and statuses, department filter |
-| `admin/11-detail-submitted-action-bar.png` | A-03 on a Submitted complaint: Start review enabled, other buttons with "Available after …" hints; reporter card with the neutral avatar (VR-16) |
-| `admin/12-detail-verify-form-open.png` | A-03 Verify inline form (priority, due date) opened without JavaScript |
-| `admin/13-detail-verify-error.png` | Verify with today's date refused; the form stays open with the error (VR-05) |
-| `admin/14-detail-resolve-form-open.png` | A-03 Mark resolved form (note, optional proof photo) on an overdue complaint; grouped Me too history |
-| `admin/15-detail-resolved-proof-history.png` | A-03 after Resolve: proof of fix through `console:attachment`, history with names |
-| `admin/16-detail-internal-note-add-note.png` | A-03 with an internal note (marked "Internal") and the Add note form (public or internal) |
-| `admin/17-detail-super-admin-other-department.png` | The Super Admin on a Security complaint: full action bar (C-13), own note in the history |
+| `admin/11-detail-submitted-action-bar.png` | A-03 on a Submitted complaint (UF-0006, IT admin): Start review enabled, other buttons with "Available after …" hints; reporter card with the neutral avatar (VR-16) and the A-05 link *(Sprint 4: retaken)* |
+| `admin/12-detail-verify-form-open.png` | A-03 Verify inline form (priority, due date) opened without JavaScript (UF-0012, Under review) *(Sprint 4: retaken)* |
+| `admin/13-detail-verify-error.png` | Verify on UF-0012 with today's date refused; the form stays open with the error (VR-05); nothing saved *(Sprint 4: retaken)* |
+| `admin/14-detail-resolve-form-open.png` | A-03 Mark resolved form (note, optional proof photo) on an overdue complaint (UF-0002); grouped Me too history *(Sprint 4: retaken)* |
+| `admin/15-detail-resolved-proof-history.png` | A-03 after Resolve (UF-0001): proof of fix through `console:attachment`, history with names *(Sprint 4: retaken)* |
+| `admin/16-detail-internal-note-add-note.png` | A-03 with an internal note (marked "Internal") and the Add note form (public or internal) (UF-0004) *(Sprint 4: retaken)* |
+| `admin/17-detail-super-admin-other-department.png` | The Super Admin on a Security complaint (UF-0011): full action bar (C-13), own note in the history *(Sprint 4: retaken)* |
 | `admin/18-notifications.png` | A-06 Notifications for the Facilities admin |
 | `admin/19-phone-queue.png` | A-02 at phone width: the table scrolls inside its card |
-| `admin/20-phone-detail-actions.png` | A-03 at phone width with the Mark resolved form open |
+| `admin/20-phone-detail-actions.png` | A-03 at phone width with the Mark resolved form open (UF-0002) *(Sprint 4: retaken)* |
+| `admin/22-phone-dept-admin-dashboard.png` | A-01 (Facilities) at phone width: tables scroll inside their cards *(Sprint 4)* |
+| `admin/23-queue-resolved-this-week.png` | A-02 opened from the "Resolved this week" card: `?status=all&resolved=week`, one row as the card says (CR-16) *(Sprint 4)* |
+| `admin/24-detail-reject-reason-open.png` | A-03 Under review (UF-0012, IT admin): Reject with the reason dropdown and optional details (FB-17) *(Sprint 4)* |
+| `admin/25-detail-super-admin-reassign.png` | A-03 Submitted (UF-0010, Security) as the Super Admin: Reassign card open with IT Services and a reason (C-13, VR-12); reporter card links to A-05 *(Sprint 4)* |
+| `admin/26-students-dept-admin.png` | A-04 Students (Facilities admin): Ayesha, Rafiq, Zubair with Facilities counts, read-only (VR-02) *(Sprint 4)* |
+| `admin/27-student-detail-dept-admin.png` | A-05 Rafiq Hasan as the Facilities admin: Facilities complaints only, no buttons *(Sprint 4)* |
+| `admin/28-student-detail-super-admin.png` | A-05 Rafiq Hasan as the Super Admin: Edit, Suspend, Delete; all complaints; "No ratings given yet" (VR-12, VR-16) *(Sprint 4)* |
+| `admin/29-users.png` | SA-02 Users: 15 accounts, role/department/state filters, Arif Mahmud Suspended (C-12) *(Sprint 4)* |
+| `admin/30-phone-users.png` | SA-02 at phone width *(Sprint 4)* |
+| `admin/31-add-admin.png` | SA-03 Add admin with the temporary password fields (D3, VR-13) *(Sprint 4)* |
+| `admin/32-edit-admin.png` | SA-03 Edit Nusrat Karim (Dept admin) with Suspend and Delete *(Sprint 4)* |
 
 ## Final mockups (CR-15)
 
