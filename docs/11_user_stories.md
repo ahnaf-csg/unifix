@@ -40,11 +40,11 @@ User stories for the three roles, with acceptance criteria linked to the rules i
 | US-26 | Super Admin | Manage user accounts | C-12 | UC-18 | SA-02, SA-03, A-05 | v0.5 |
 | US-27 | Super Admin | View campus-wide reports | C-14 | UC-20 | SA-01 | v0.6 |
 | US-28 | Super Admin | Configure departments and categories | C-16 | – | Django admin | v0.2 |
-| US-29 | Student | Report and follow up my complaints in the chat | C-19 | UC-24 | CH-01 | Planned (S6) |
-| US-30 | Dept Admin | Work my department's complaints from the chat | C-19 | UC-24 | CH-01 | Planned (S6) |
-| US-31 | Super Admin | Run reports and manage accounts from the chat | C-19 | UC-24 | CH-01 | Planned (S6) |
+| US-29 | Student | Report and follow up my complaints in the chat | C-19 | UC-24 | CH-01 | S6 |
+| US-30 | Dept Admin | Work my department's complaints from the chat | C-19 | UC-24 | CH-01 | S6 |
+| US-31 | Super Admin | Run reports and manage accounts from the chat | C-19 | UC-24 | CH-01 | S6 |
 
-**Count:** 31 stories: 28 built (25 in v0.2 to v0.5; US-04 and US-22 completed and US-27 built in v0.6); US-29 to US-31 planned for Sprint 6 (C-19).
+**Count:** 31 stories, all built: 25 in v0.2 to v0.5; US-04 and US-22 completed and US-27 built in v0.6; US-29 to US-31 in Sprint 6 (C-19, `S6`, `v1.0` after the merge).
 
 ## 2. All Roles
 
@@ -301,7 +301,7 @@ Code: `complaints/admin.py`, `accounts/admin.py`.
 
 ## 6. Chat Assistant (C-19, Sprint 6)
 
-### US-29 Report and follow up my complaints in the chat · Planned (S6)
+### US-29 Report and follow up my complaints in the chat · S6
 *As a student, I want to report an issue and follow it up by typing or tapping in a chat box, so that I don't have to find the right page.*
 
 - AC1: The chat panel (CH-01) is on every signed-in page; my chips are New complaint, Track a complaint, My complaints, Search, Notifications, Profile, What can I ask?; with no language model the chips still do everything.
@@ -310,7 +310,7 @@ Code: `complaints/admin.py`, `accounts/admin.py`.
 - AC4: Withdraw, Confirm fix, Reopen (with a reason) and Rate come as confirm cards with the S-04 forms; an action not available now gives the page's hint (VR-03, VR-04, VR-06, VR-10).
 - AC5: After I submit a card I see the normal page and message; opening the chat again shows "✓ Done: …" once.
 
-### US-30 Work my department's complaints from the chat · Planned (S6)
+### US-30 Work my department's complaints from the chat · S6
 *As a department admin, I want to ask what needs attention and act on complaints from the chat, so that I can work quickly between pages.*
 
 - AC1: "Needs attention" gives New, Overdue, Due in next 3 days and Most supported with the same numbers as A-01; Queue gives A-02 rows for the same filters, at most 5, with a link to the full list.
@@ -318,7 +318,7 @@ Code: `complaints/admin.py`, `accounts/admin.py`.
 - AC3: Start review, Verify (priority, due date later than today), Reject (reason, details for Other), Start work, Mark resolved (note, optional proof photo) and Add note (public or internal) come as confirm cards with the A-03 forms (VR-03 to VR-05).
 - AC4: A student record answer links to A-05 only for students in my scope (VR-02).
 
-### US-31 Run reports and manage accounts from the chat · Planned (S6)
+### US-31 Run reports and manage accounts from the chat · S6
 *As the super admin, I want report figures and account actions in the chat, so that I can answer questions without opening several pages.*
 
 - AC1: Every Dept Admin answer and card works for every department.

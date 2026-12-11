@@ -291,6 +291,17 @@ From Sprint 5 (fresh database, `seed_demo` run twice: the second run reports 0 n
 37. Top bar at 1000, 900, 700 and 640 px: one row, search and bell as icons, no overlap with the wordmark; focusing the search widens it. Below 640 px the tools move to a second row.
 38. Repeat 32, 34 and 36 at 375 px: no sideways page scroll; charts fit their cards; stat cards two per row.
 
+From Sprint 6 (fresh database, `seed_demo` run twice), first with `LLM_API_KEY` empty, then with a language model set up (README, "Chat assistant"):
+
+39. Every signed-in page has **Ask UniFix** at the bottom right; signed-out pages have none. Open it: "Hi <name>. What can I help you with?" and the role's chips. At 640 px and up the panel is the 380 px box (check 700, 900, 1280 px); at 375 px it is a full-width bottom sheet. Close and Esc close it.
+40. As Rafiq: Track a complaint → UF-0003 (full facts and the S-04 link); My complaints (5 rows, "Showing 5 of n", the link opens S-03); What can I ask? → Explain a rule → Reopen window (the fixed text). A typed message with no model gives "I didn't catch that. Pick one:".
+41. As Zubair: New complaint → Air conditioning, SAC, 304 → UF-0002 with Me too. As Rafiq: New complaint → Lab computers, NAC, 701 → the card; fill in title and description, Submit: S-04 opens with the page's message; reopen the chat: "✓ Done: UF-… submitted and sent to IT Services." once, gone on the next page.
+42. As Rafiq on UF-0001 (Resolved): Reopen → a reason → the card says "You can reopen until <date>"; Cancel removes it. As Sakib Hossain, Reopen UF-0015 gives "Reopen window ended <date>" and no card (D4).
+43. As `it.admin@northsouth.edu`: Needs attention equals A-01; Open a complaint → UF-0012 → Verify → High → In 3 days → Verify: A-03 shows Verified; ✓ Done once. Typing a due date of today is refused with the VerifyForm message (VR-05). UF-0003 (Facilities) gives "I can't find that complaint" (VR-02).
+44. As the Super Admin: Reports → Overview shows the SA-01 figures with "5.8 days (5 resolved in period, including reopened)" and "Open Reports with this period" opens SA-01 with the same dates. Student record → "priya" → Suspend → the card → Suspend: A-05 shows Suspended; ✓ Done. Your own account gives "You can't change your own account here."; there is no Delete in the chat.
+45. With a model set up: "the projector in NAC 512 is not working" starts a new complaint with Projector & AV, NAC, 512; "verify UF-0006 high priority due in 3 days" (IT admin) shows the Verify card; answering "Which priority?" with "pretty urgent" is read once and checked, or asked again. Stop the service (or set a wrong key): the fallback and chips appear, and the server log has only the error type.
+46. Repeat 40, 43 and 44 at 375 px: the bottom sheet scrolls, cards fit, no sideways page scroll.
+
 ## 5. Planned for Later Sprints
 
 | Sprint | Rules to cover |

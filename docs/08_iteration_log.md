@@ -139,6 +139,16 @@ Built / changed: `User.suspended_at` (migration `accounts/0003`); `console/repor
 Carried over to next iteration: Sprint 6 (`01`): chat assistant (planned C-19, CR-18), reusing `console/reports.py` and `complaints/search.py`. Keep in view: notify the old department on reassign (I-86), login protection (FB-16), OP-11
 Retrospective: (placeholder, written after the sprint review)
 
+### Iteration 6 (v1.0 after the merge): Dec 2026
+Goal: the chat assistant for every role (C-19, CH-01, US-29 to US-31), from FB-20.
+Feedback received: FB-20 (instructor: "whatever you can do in the application, you must be able to do in the chat box"). Halfway checkpoint accepted, with additions (640 px panel, a field-only model call for a waiting choice, `explain`, fixed openers).
+Change requests: CR-18 (doc-first commits before coding and after the halfway checkpoint); I-115 found in the handover (Suspend and Reactivate as chips) fixed doc-first.
+Foundation touched (03/05)? yes, 03 §8 and 05 §2, §4, §5, §8 → no model or ER change (no chat models, no migrations); UC-24 in the use case list
+Built / changed: app `assistant` (`assistant:chat`, `intents.py`, `llm.py`); panel, chips and `assistant.js`; read answers from the pages' functions (`queue_rows()`, `user_rows()`, `student_scope()`, `due_soon()`, `most_supported()` moved for reuse); confirm cards posting to the existing URLs and the ✓ Done line; slot filling with the page forms' checks; `explain`; optional language model with chips fallback; tests TC-114 to TC-135 (141 in total); CH-01 screenshots; walkthrough; README setup for Groq, Gemini and Ollama
+Live check (Groq): to be run when the key is in `.env`: 8 sentences per role, recorded here
+Carried over to next iteration: merge to `main` as `v1.0` (Ahnaf runs the chain); retake the stale top-bar screenshots (screenshots README). Keep in view: notify the old department on reassign (I-86), login protection (FB-16), OP-11
+Retrospective: (placeholder, written after the sprint review)
+
 ## 7. Suggested GitHub Practice
 
 - One GitHub Issue per CR, titled `CR-xx: …`, labelled `feedback`, `foundation` (if 03/05 change) and the sprint.

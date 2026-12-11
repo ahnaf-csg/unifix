@@ -36,6 +36,7 @@ Data: the `seed_demo` data as of 31 Oct 2026 plus the Sprint 4 seed additions be
 | SA-01 | Reports: cards, scorecard, hotspots, suspended users, 3 charts, date filter | `../../screenshots/admin/33-reports.png`, `34-phone-reports.png` (mockup: `07-sa01-reports.png`, `-phone.png`) | Real (Sprint 5) | 5 | US-27 | C-14 |
 | SA-02 | Users | `08-sa02-users.png` | Mockup — built in Sprint 4 | 4 | US-26 | C-12 |
 | SA-03 | Add admin | `09-sa03-add-admin.png` | Mockup — built in Sprint 4 | 4 | US-26 | C-12 |
+| CH-01 | Chat assistant on every signed-in page: chips, read answers, confirm cards, ✓ Done, fallback (all roles; 375 px bottom sheet) | `../../screenshots/chat/01` to `19` | Real (Sprint 6, no mockup) | 6 | US-29, US-30, US-31 | C-19 |
 | – | Django admin: departments and categories | `../../screenshots/admin/04` to `07` | Real | 1–2 | US-28 | C-16 |
 
 ## Sprint 4 seed additions (required)
@@ -113,6 +114,10 @@ The Sprint 5 pages follow mockups 01, 02, 07, 13 and 14, with these decided diff
 - **Charts:** class names `chart-bar` and `chart-col` (mockups: `bar`, `col`); every zero bar is printed with its 0, as in the mockups.
 
 Sprint 5 screenshots (fresh seed): A-01 `admin/01`, `03`, `22` (phone); SA-01 `admin/33`, `34` (phone); search `admin/35`, `36`, `37`, `40` (empty Students tab); top bar `admin/39` (900 px), `41` (1024 px); A-03 Rated entry `admin/38`; S-01 with UF-0015 `student/23`; S-03 search `student/22`.
+
+## Sprint 6: CH-01 without a mockup (CR-18)
+
+CH-01 was specified in words (`04` CH-01, `05` §8) and built directly, so its row in the table is a real screenshot set with no mockup. The panel uses the existing tokens and classes (`chat-*` in `unifix.css`, `05` §5); a card is the page's own form, so it looks like the form on S-02, S-04 or A-03. Screenshots: `../../screenshots/chat/` (fresh seed, model off; listed in `docs/screenshots/README.md`).
 
 ## Files
 
