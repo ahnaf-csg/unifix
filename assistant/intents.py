@@ -1176,6 +1176,13 @@ def answer_show_complaint(request, fields, reply):
     reply.link(f"Open {complaint.tracking_id}", complaint_url(user, complaint))
 
 
+def account_chips(user, person, reply):
+    """Suspend or Reactivate as a chip when it fits the account now: the A-05 buttons (docs/05 §8)."""
+    for intent in sorted(ACCOUNT_CARDS, reverse=True):  # suspend, then reactivate
+        if intent in ROLE_INTENTS[user.role] and not account_check(user, person, intent):
+            reply.chip(chip_label(intent), intent, f"user:{person.pk}")
+
+
 def answer_student_record(request, fields, reply):
     user = request.user
     students, complaints = student_scope(user)
@@ -1184,6 +1191,7 @@ def answer_student_record(request, fields, reply):
     reply.say(f"{student.full_name} · {student.student_id or '–'} · {student.get_account_state_display()}")
     reply.say(f"{filed} complaint{pluralize(filed)} filed{'' if user.is_super_admin() else ' in your department'}.")
     reply.link(f"Open {student.full_name}'s record", reverse("console:student_detail", args=[student.pk]))
+    account_chips(user, student, reply)
 
 
 def report_period(fields, reply):
@@ -1270,6 +1278,8 @@ def answer_find_user(request, fields, reply):
                                               if person.department else "", person.email]))}
             for person in users[:ROWS]]
     reply.section("", rows, total, url_with("console:user_list", params))
+    if total == 1:
+        account_chips(request.user, users[0], reply)
 
 
 def answer_create_user(request, fields, reply):

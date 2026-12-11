@@ -591,6 +591,26 @@ class AdminCardTests(AssistantTestCase):
         self.assertIn("That isn't something you can do here.", reply)
         self.assertIn("I didn't catch that.", self.chat(chip="reassign", value="UF-0003"))
 
+    def test_tc131_account_chips_without_the_model(self):
+        """I-115: Suspend and Reactivate are reached by chips alone, as the A-05 buttons."""
+        priya = User.objects.get(email="priya.saha@northsouth.edu")
+        arif = User.objects.get(email="arif.mahmud@northsouth.edu")
+        self.login(SUPER_ADMIN)
+        self.chat(chip="student_record")
+        reply = self.say("priya")
+        self.assertIn(f"[Suspend|suspend=user:{priya.pk}]", reply)
+        self.assertNotIn("|reactivate=", reply)
+        card = card_of(self.html(chip="suspend", value=f"user:{priya.pk}"))
+        self.assertEqual(card["action"], reverse("console:user_state", args=[priya.pk, "suspend"]))
+        self.chat(chip="find_user")
+        reply = self.say("arif")
+        self.assertIn(f"[Reactivate|reactivate=user:{arif.pk}]", reply)
+        self.assertNotIn("|suspend=", reply)
+        self.chat(chip="find_user")
+        self.assertNotIn("|suspend=", self.say("admin"))  # several matches: no account chip
+        self.login(FAC_ADMIN)
+        self.chat(chip="student_record")
+        self.assertNotIn("|suspend=", self.say("rafiq"))  # a Dept Admin has no account actions
 
 class CardPostTests(AssistantTestCase):
     """The cards' forms posted as the browser would: the same effects as the page buttons."""
