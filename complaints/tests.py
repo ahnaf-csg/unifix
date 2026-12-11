@@ -1703,3 +1703,116 @@ class SearchRedirectTests(WorkflowFixtures):
             response = self.client.get(reverse(name), {"q": self.reporter.student_id})
             self.assertEqual(response.status_code, 200)
             self.assertContains(response, self.reporter.full_name)
+
+
+class Sprint5PageTests(TempMediaMixin, TestCase):
+    """A-01 charts, SA-01, top bar and tabs, A-03 Rated entry on the seed (TC-109 to TC-112)."""
+
+    def setUp(self):
+        # In setUp, not setUpTestData: that runs before TempMediaMixin moves MEDIA_ROOT,
+        # and the seed writes sample files.
+        call_command("seed_demo", stdout=StringIO())
+
+    def login(self, email):
+        self.client.force_login(User.objects.get(email=email))
+
+    def test_tc109_a01_charts_with_seed_numbers(self):
+        self.login("fac.admin@northsouth.edu")
+        response = self.client.get(reverse("console:dashboard"))
+        self.assertContains(response, 'class="chart-bars"', count=2)
+        self.assertContains(response, 'class="chart-columns"', count=1)
+        self.assertContains(response, 'class="chart-col"', count=8)
+        statuses = [row["value"] for row in response.context["status_rows"]]
+        self.assertEqual(statuses, [0, 0, 1, 1, 0, 2, 1, 0, 0])  # own department only (VR-02)
+        self.assertEqual([row["label"] for row in response.context["category_rows"]],
+                         ["Electrical", "Air conditioning", "Furniture", "Plumbing"])
+        self.assertNotContains(response, "Sprint 5")
+        self.login("superadmin@northsouth.edu")
+        response = self.client.get(reverse("console:dashboard"))
+        self.assertEqual([row["value"] for row in response.context["status_rows"]], [2, 1, 3, 2, 2, 2, 1, 1, 1])
+        self.assertContains(response, '<span class="chart-bar" style="width: 100%">')
+
+    def test_tc110_sa01_access_captions_links_and_ranges(self):
+        url = reverse("console:reports")
+        self.login("fac.admin@northsouth.edu")
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.login("rafiq.hasan@northsouth.edu")
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.login("superadmin@northsouth.edu")
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        for caption in ["now · across 3 departments", "now · past the due date", "5 resolved in period",
+                        "1 rating in period", "now · 1 suspended", "Currently suspended · not filtered by date"]:
+            self.assertContains(response, caption)
+        self.assertContains(response, "5.8 days")
+        queue = reverse("console:queue")
+        self.assertContains(response, f'href="{queue}"')
+        self.assertContains(response, f'href="{queue}?overdue=1"')
+        self.assertContains(response, f'href="{reverse("console:user_list")}?role=student&amp;state=active"')
+        self.assertContains(response, 'class="card card-stat card-link"', count=3)  # no link on the two averages
+        self.assertContains(response, 'class="card card-stat">', count=2)
+        today = timezone.localdate()
+        start, _ = response.context["start"], response.context["end"]
+        refused = [
+            ({"from": today.isoformat(), "to": (today - timedelta(days=1)).isoformat()}, "From must be on or before To."),
+            ({"from": today.isoformat(), "to": (today + timedelta(days=1)).isoformat()}, "To cannot be in the future."),
+            ({"from": (today - timedelta(days=800)).isoformat(), "to": today.isoformat()}, "at most 24 months"),
+            ({"from": "not a date", "to": today.isoformat()}, "Enter a valid date."),
+        ]
+        for params, error in refused:
+            response = self.client.get(url, params)
+            self.assertContains(response, error)
+            self.assertEqual(response.context["start"], start)  # the default range
+        since = today - timedelta(days=16)
+        response = self.client.get(url, {"from": since.isoformat(), "to": today.isoformat()})
+        expected = sum(1 for c in Complaint.objects.exclude(resolved_at=None) if timezone.localdate(c.resolved_at) >= since)
+        self.assertEqual(response.context["cards"]["resolved"], expected)  # UF-0015 (14 days ago) included
+        self.assertEqual(response.context["start"], since)
+        self.assertNotContains(response, "alert-error")
+
+    def test_tc111_top_bar_search_and_tabs(self):
+        self.login("rafiq.hasan@northsouth.edu")
+        response = self.client.get(reverse("student:home"))
+        self.assertContains(response, f'<form role="search" method="get" action="{reverse("student:complaint_list")}">')
+        self.assertContains(response, 'name="q"')
+        self.assertContains(response, 'href="/static/img/favicon.svg"')
+        response = self.client.get(reverse("student:complaint_list"), {"q": "chair"})
+        self.assertContains(response, 'value="chair"', count=2)  # the top bar and the page's own box
+
+        self.login("fac.admin@northsouth.edu")
+        response = self.client.get(reverse("console:dashboard"))
+        self.assertContains(response, f'action="{reverse("console:queue")}"')
+        self.assertNotContains(response, 'class="tab-list"')
+        response = self.client.get(reverse("console:queue"), {"q": "Rafiq"})
+        self.assertContains(response, "Search results for “Rafiq”")
+        self.assertContains(response, "Facilities Management · complaints and students in your department")
+        self.assertNotContains(response, "VR-14")
+        self.assertContains(response, 'aria-current="page">Complaints (2)</a>', html=False)
+        self.assertContains(response, ">Students (1)</a>")
+        self.assertNotContains(response, ">Users (")
+        self.assertEqual(len(response.context["complaints"]), 2)
+        response = self.client.get(reverse("console:student_list"), {"q": "Rafiq"})
+        self.assertContains(response, 'aria-current="page">Students (1)</a>')
+        self.assertEqual(len(response.context["students"]), 1)
+
+        self.login("superadmin@northsouth.edu")
+        response = self.client.get(reverse("console:user_list"), {"q": "admin"})
+        self.assertContains(response, "All departments · complaints, students and users")
+        self.assertContains(response, 'aria-current="page">Users (5)</a>')
+        self.assertEqual(len(response.context["users"]), 5)
+        sidebar = self.client.get(reverse("console:dashboard"))
+        self.assertContains(sidebar, f'href="{reverse("console:reports")}">Reports</a>')
+        for text in ["Sprint 5", "link-disabled", "aria-disabled"]:
+            self.assertNotContains(sidebar, text)
+
+    def test_tc112_a03_history_ends_with_rated(self):
+        self.login("fac.admin@northsouth.edu")
+        socket = Complaint.objects.get(title="Power socket sparks")  # UF-0013, rated 4 by Zubair
+        response = self.client.get(reverse("console:complaint_detail", args=[socket.tracking_id]))
+        last = response.context["history"][-1]
+        self.assertEqual((last["action"], last["actors"], last["note"]),
+                         ("Rated 4 ★", ["Zubair Ahmed"], "Fixed the same day. Thank you."))
+        self.assertContains(response, "Rated 4 ★")
+        unrated = Complaint.objects.get(tracking_id="UF-0005")
+        response = self.client.get(reverse("console:complaint_detail", args=[unrated.tracking_id]))
+        self.assertNotIn("Rated", [entry["action"][:5] for entry in response.context["history"]])
