@@ -69,6 +69,7 @@ Rules:
 | C-18 search, VR-14, exact tracking ID, admin tabs (Sprint 5) | TC-106 to TC-108, TC-111 |
 | A-03 Rated history entry (Sprint 5) | TC-112 |
 | FB-21 top bar columns, empty Students and Users tabs (Sprint 5) | TC-113 |
+| C-19 chat assistant: endpoint, panel, chips, read answers, language model and fallback, field checks, cards, ✓ Done (Sprint 6) | TC-114 to TC-133 (planned) |
 
 ## 3. Test Cases
 
@@ -205,6 +206,33 @@ Existing tests whose expected values changed (CR-16): TC-49 (accepts the rating'
 | TC-112 | `complaints/tests.py` | A-03 history of a rated complaint | Last entry "Rated 4 ★" by the reporter, with the comment |
 | TC-113 | `complaints/tests.py` | Top bar as the Facilities admin; search "chair" on A-04 and (Super Admin) SA-02; login page (FB-21) | Search form `topbar-left` before the `brand` and `topbar-right`; no `topbar-middle`, `topbar-tools` or `topbar-center`; Students (0) tab says "No students match “chair”. Student search looks at name, student ID and email." and SA-02 the Users text; no explanation without a search; login shows the brand only |
 
+### Sprint 6 (planned, CR-18)
+
+Every chat test runs without the network: a base class sets `LLM_API_KEY` empty and makes `requests.post` fail the test if it is called; tests of the language model patch `parse_message()` or `requests.post` with fixed JSON.
+
+| ID | File | Case | Expected |
+|---|---|---|---|
+| TC-114 | `assistant/tests.py` | `assistant:chat` signed out, GET, without a CSRF token | Login redirect (nothing answered); 405; 403 |
+| TC-115 | `assistant/tests.py` | Pages for each role and signed out; `{"open": true}` for each role | Panel and `assistant.js` on signed-in pages only; the role's chips; no admin chips for a student |
+| TC-116 | `assistant/tests.py` | help, profile, notifications per role | The role's intents; profile link; latest notifications with links, unread count; Mark all read offered only when unread |
+| TC-117 | `assistant/tests.py` | Student track: own, supported, another student's, typed tracking ID | Full facts; limited view without description or names (VR-01); "I can't find that complaint"; the ID is picked up without the language model |
+| TC-118 | `assistant/tests.py` | Student my_complaints (with a status) and search | Rows and counts equal S-03 for the same parameters; at most 5 rows with "Showing 5 of n" and the S-03 link |
+| TC-119 | `assistant/tests.py` | attention and queue as the Facilities admin and the Super Admin | Numbers equal A-01 and A-02 (`queue_rows()`), own department only (VR-02) |
+| TC-120 | `assistant/tests.py` | show_complaint: own department, other department (Dept Admin), Super Admin | Facts and enabled actions as chips, disabled ones with the page's hint; "I can't find that complaint"; any department |
+| TC-121 | `assistant/tests.py` | report (each name, default and given period) as the Super Admin; as a Dept Admin and a student | Figures equal SA-01 with the rule stated ("5.8 days (5 resolved in period, including reopened)") and the SA-01 link with the same period; refused for the others |
+| TC-122 | `assistant/tests.py` | find_user and student_record | Rows equal SA-02 (`user_rows()`); A-05 link inside the scope only; "I can't find that person" outside it |
+| TC-123 | `assistant/tests.py` | `parse_message()` with `requests.post` patched: good JSON, HTTP 400 on `response_format`, timeout, bad JSON, missing settings | The dict; one retry without `response_format`; `None`; `None`; `None` without a call |
+| TC-124 | `assistant/tests.py` | What reaches the language model | Only the typed text, the role's intents and the menu lists; no complaint description, no names from the database, no password |
+| TC-125 | `assistant/tests.py` | Field checks on the model's reply: a student asking to verify, an inactive category, an unknown building, a past due date | Refused with a plain reply; nothing stored |
+| TC-126 | `assistant/tests.py` | Slot filling without the language model; a typed choice that matches no choice; Cancel | Each missing field asked in turn; asked again with the chips; state cleared |
+| TC-127 | `assistant/tests.py` | Language model off or failing | "I didn't catch that. Pick one:" with the chips |
+| TC-128 | `assistant/tests.py` | new_complaint with and without duplicate matches | Matches with VR-01 fields and a Me too card or labels; the card posts to `student:complaint_new` with the `ComplaintForm` field names, location hidden, multipart |
+| TC-129 | `assistant/tests.py` | Student cards withdraw, confirm, reopen, rate; a disabled action | URL and field names of the S-04 forms; the page's hint instead of a card |
+| TC-130 | `assistant/tests.py` | Admin cards start_review, verify, reject, start_work, resolve, note; Dept Admin on another department | URL and field names of the A-03 forms; refused |
+| TC-131 | `assistant/tests.py` | Super Admin cards reassign, suspend, reactivate; own account; a Dept Admin asking to reassign | `ReassignForm` and `console:user_state`; refused; refused; no delete card anywhere |
+| TC-132 | `assistant/tests.py` | Posting each card's form to its URL | The same history rows, rating or account change as the page buttons |
+| TC-133 | `assistant/tests.py` | ✓ Done after a card post; after a failed post; logout | Shown once, then gone; not shown; session keys gone |
+
 ## 4. Manual Checklist (each sprint)
 
 Run `python manage.py seed_demo` and `python manage.py runserver`, then for each demo role (student, Dept Admin, Super Admin):
@@ -269,3 +297,4 @@ From Sprint 5 (fresh database, `seed_demo` run twice: the second run reports 0 n
 | 3 | VR-02, VR-03, VR-04 (reject reason, resolve note), VR-05, VR-16; workflow methods and their history and notifications (`03` §4), `allowed_actions(user)`, A-02 filters and search, A-03 action bar, console files, notifications list and bell, S-04 Withdraw, seed on the real methods. Test cases TC-62 onwards are added here with the code. |
 | 4 | VR-04 (reopen reason), VR-06, VR-10, VR-12, VR-13 (SA-03), VR-14 (A-04/A-05 scope). Done: TC-83 to TC-98 |
 | 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts, `suspended_at`, seed UF-0015 (D4), A-03 Rated entry: TC-99 to TC-113 (CR-17; TC-113 from FB-21), written in Sprint 5 |
+| 6 | C-19 chat assistant through the existing rules (VR-01 to VR-14), NFR-03 (what the language model sees): TC-114 to TC-133 (CR-18), written in Sprint 6 |

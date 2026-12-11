@@ -1,6 +1,6 @@
 # 04. Screen Inventory
 
-18 screens. Each lists what it shows, its buttons, and which data it reads (R) or writes (W). URL and template names follow `05_data_dictionary.md`. Built screens have screenshots in `screenshots/`; screens and states not built yet have mockups in `mockups/final/` (index of both in `mockups/final/README.md`, CR-15).
+19 screens. Each lists what it shows, its buttons, and which data it reads (R) or writes (W). URL and template names follow `05_data_dictionary.md`. Built screens have screenshots in `screenshots/`; screens and states not built yet have mockups in `mockups/final/` (index of both in `mockups/final/README.md`, CR-15).
 
 **Layout:** every signed-in page uses `base.html` (with `partials/topbar.html`, `partials/sidebar.html`, `partials/messages.html`): an NSU Navy top bar and a role-specific NSU Navy left sidebar (CR-14), with white text. Gold is a small accent only (unread dot, active login tab underline), used on navy or beside another state cue, never the only cue.
 
@@ -31,6 +31,8 @@
 | Student | Home · New complaint · My complaints · Notifications · Profile |
 | Dept Admin | Dashboard · Complaint queue · Students · Notifications · Profile |
 | Super Admin | Dashboard · Complaint queue (all) · Students · Reports · Users · Notifications · Profile |
+
+**Chat assistant** (C-19, Sprint 6): every signed-in page also has the CH-01 launcher and panel (`partials/assistant.html`, included by `base.html`), bottom right; the top bar is unchanged.
 
 ## Search (top bar, every signed-in page)
 
@@ -212,3 +214,23 @@ Super Admin only (`02` §2). Built in Sprint 5 (C-14, CR-17); every figure is de
 - **Edit** (`UserEditForm`): an admin's full name, email, phone, role (Dept admin or Super admin) and department; a student's full name, email, student ID and phone (the role stays Student). The password and the account state are not edited here. A Super Admin cannot change their own role.
 - Buttons: **Save** · **Cancel**; when editing, also **Suspend / Reactivate** and **Delete** (`console/account_actions.html`, as on A-05; soft delete with a `<details>` confirmation). None of these appear on the Super Admin's own account (`can_manage_account()`).
 - W: User. VR-11, VR-12, VR-13.
+
+## Chat Assistant (every signed-in page)
+
+### CH-01 Chat assistant panel
+`assistant:chat` · `partials/assistant.html` (panel), `assistant/reply.html` (one answer), `assistant/card.html` (one confirm card)
+
+Built in Sprint 6 (C-19, FB-20, CR-18). One shared panel, included in `base.html` for signed-in users; the flow and its rules are in `03_workflow.md` §8, the intents and names in `05` §8.
+
+- **Launcher** (`chat-launcher`): a fixed button at the bottom right, "Ask UniFix", on every signed-in page; the top bar stays as built (FB-21). The page keeps room at the bottom so the launcher never covers a button.
+- **Panel** (`chat-panel`), closed on every page load. Opening it shows the conversation so far (the last few messages of this session, `chat-log`), the "✓ Done: …" line after a submitted card, the question still waiting if a request is unfinished, and the role's chips (`chat-chip`). Header "UniFix assistant" with **Close**. At 375 px the panel takes the full width at the bottom of the screen.
+- **Message box**: one text field and **Send**; under it the fixed note "Messages you type are sent to an AI service to understand them. Don't type passwords or personal details." (`form-help`).
+- **Chips** by role (tapping one runs the script, no language model):
+  - Student: New complaint · Track a complaint · My complaints · Search · Notifications · Profile · What can I ask?
+  - Dept Admin: Needs attention · Queue · Open a complaint · Student record · Notifications · Profile · What can I ask?
+  - Super Admin: the Dept Admin chips (all departments) and Reports · Find a user · Add a user.
+- **Answers** (`chat-msg`; the user's own messages `chat-msg-user`): short lines and at most 5 rows, each linking to its page (S-04, A-03, A-05, SA-03), then "Showing 5 of <n> · Open the full list" linking to the page with the same filters. A student sees supported complaints in the limited view and timeline actors by role or department (VR-01). A complaint's allowed actions are offered as chips; a disabled one shows the page's hint.
+- **Confirm card** (`chat-card`): a heading naming the action and the complaint or account, the page's own form pre-filled and editable (same fields, errors and help as the page), the action button and **Cancel**. Pressing the button is a normal form post to the existing URL; the browser then shows the normal page and message.
+- **Fallback**: "I didn't catch that. Pick one:" with the chips, whenever a typed message cannot be read (no language model set up, an error, a timeout or an unusable reply).
+- Buttons: **Ask UniFix** (open) · **Close** · **Send** · chips · card buttons and **Cancel**.
+- R: Complaint, ComplaintUpdate (public only for students), Support, Rating, Notification, User, Category, Department (all through the pages' functions and the user's scope, VR-01, VR-02, VR-14). W: none directly; cards post to the existing URLs (`03` §8).

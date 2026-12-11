@@ -25,7 +25,7 @@ Team: Sami Mohammad Abdullah, Ahnaf Tazwar Unmesh.
 
 1. **The data dictionary (05) is the source of truth for names.** Code must use exactly these model, field, choice, URL and template names. To rename something, update 05 first, then the code, then log it in 07.
 2. **Foundation vs. flexible.** Files 03 and 05 are the foundation and should change rarely. Files 02 and 04 may change freely, as long as they stay consistent with 03 and 05.
-3. **Stable IDs.** Features (C-xx, OP-xx), rules (VR-xx), screens (S-xx, A-xx, SA-xx), use cases (UC-xx) and user stories (US-xx) keep their IDs even if reordered. Removed items are marked *(removed)*, never reused.
+3. **Stable IDs.** Features (C-xx, OP-xx), rules (VR-xx), screens (S-xx, A-xx, SA-xx, CH-xx), use cases (UC-xx) and user stories (US-xx) keep their IDs even if reordered. Removed items are marked *(removed)*, never reused.
 4. **Every change gets a line in `07_decision_log.md`** with a date and a reason.
 5. The submission PDF is generated from these Markdown files, so edit the Markdown, not the PDF.
 

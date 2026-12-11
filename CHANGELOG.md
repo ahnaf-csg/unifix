@@ -3,6 +3,10 @@
 Format: [Keep a Changelog](https://keepachangelog.com). Versions match Git tags. Reasons for changes are in `docs/08_iteration_log.md`.
 
 ## [Unreleased]
+### Changed
+- Docs, Sprint 6 doc-first (CR-18, FB-20): C-19 chat assistant in `02` (permissions row, OP-02 moved, OP-03 covered, NFR-03 line); chat flow `03` §8; CH-01 in `04`; `05` §8 intents, request and reply, session keys, settings, `assistant:chat`, chat classes, and the functions moved for reuse (`queue_rows()`, `user_rows()`, `student_scope()`, `due_soon()`, `most_supported()`); UC-24 and the architecture line in `06`; principles, decisions, ownership #15 and #16 and Update 3 = `v1.0` in `07`; CR-18 accepted, CR-17 done, `v0.6-sprint5` done in `08`; I-107 to I-114 in `09`; TC-114 to TC-133 planned in `10`; US-29 to US-31 and version labels in `11`; `verify_docs.py` (C-19 defined, CH screens); CLAUDE.md line for C-19; `requests` pinned in `requirements.txt`; `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` placeholders in `.env.example`.
+
+## [0.6-sprint5] - 2026-12
 ### Added
 - Sprint 5: `User.suspended_at` (migration `accounts/0003`), set by Suspend, cleared by Reactivate, kept by Delete. Report functions in `console/reports.py` (A-01 charts and SA-01), search functions in `complaints/search.py`, complaint scopes `own_and_supported()` and `visible_complaints()` in `accounts/permissions.py` (C-14, C-18, CR-17).
 - A-01 charts By status, By category and Weekly trend, plain CSS with the numbers printed (`console/chart_bars.html`, `console/chart_columns.html`).

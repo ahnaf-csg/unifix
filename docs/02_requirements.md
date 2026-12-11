@@ -24,6 +24,7 @@ Departments and categories are configured through Django's built-in admin panel 
 | Reports dashboard (all departments) | – | – | ✓ |
 | Django admin panel (departments, categories) | – | – | ✓ |
 | Edit own profile, change password | ✓ | ✓ | ✓ |
+| Chat assistant (CH-01, C-19): the role's own capabilities above, through the same forms and URLs | ✓ | ✓ (own department) | ✓ |
 
 ## 3. Core Features
 
@@ -47,6 +48,7 @@ Departments and categories are configured through Django's built-in admin panel 
 | C-16 | Setup | Departments and categories managed in the Django admin panel (Super Admin accounts have `is_staff` and `is_superuser`). |
 | C-17 | Student rating | After closing, the student rates the resolution 1–5 stars with an optional comment, once per complaint. |
 | C-18 | Search | Role-scoped search bar in the top bar (see `04_screens.md` §Search). An exact tracking ID opens the complaint directly. |
+| C-19 | Chat assistant | A chat panel on every signed-in page (CH-01, Sprint 6, FB-20, CR-18). The user types a request or taps a chip. Read-only questions (status, lists, counts, reports) are answered by the server from the same functions as the pages, so the numbers match. Every action becomes a confirm card: the page's own form, pre-filled and editable, posting to the existing URL, so permissions, rules, history and notifications are those of the page buttons (`03` §8). A language model (optional, set in `.env`) only reads a typed message into an intent and fields; without it the chips do everything. Not in chat, links or pages only: delete user, add and edit user, profile and password, opening files, the Django admin (`07`). |
 
 ## 4. Dashboard Contents
 
@@ -87,8 +89,8 @@ The scorecard lists every department by name; both department charts use the By 
 | ID | Feature |
 |---|---|
 | OP-01 | Anonymous complaints (identity hidden from department admins) |
-| OP-02 | AI chatbot for preliminary self-help |
-| OP-03 | AI category suggestion from the description |
+| OP-02 | AI chatbot for preliminary self-help *(moved to C-19, Sprint 6, CR-18)* |
+| OP-03 | AI category suggestion from the description *(covered inside C-19: the category is suggested from the chat message, never from the S-02 description)* |
 | OP-04 | Room QR codes that pre-fill the location |
 | OP-05 | Charts upgrade and CSV export of reports |
 | OP-06 | Students edit a complaint while Submitted |
@@ -125,7 +127,7 @@ The scorecard lists every department by name; both department charts use the By 
 |---|---|---|
 | NFR-01 | Usability | Every page uses the same layout, status badges and button styles; primary action is visually distinct. |
 | NFR-02 | Security | Django password hashing; permission checks in every view; CSRF protection on all forms. |
-| NFR-03 | Privacy | Attachments are only accessible to the reporter, the responsible department's admins and the Super Admin. Uploaded files are never served directly from `/media/`; they are sent by a view that checks permission first. |
+| NFR-03 | Privacy | Attachments are only accessible to the reporter, the responsible department's admins and the Super Admin. Uploaded files are never served directly from `/media/`; they are sent by a view that checks permission first. The chat assistant (C-19) sends the language model only what the user types plus menu lists (role's intents, active category names, buildings, priorities, reject reasons, departments, report names, today's date); never complaint descriptions, names or other records, and never passwords. |
 | NFR-04 | Performance | Pages load in under 2 seconds with the demo dataset. |
 | NFR-05 | Compatibility | Works on current Chrome, Firefox and Edge, on desktop and phone browsers (responsive layout). |
 | NFR-06 | Maintainability | Names follow `05_data_dictionary.md`; workflow logic lives in model methods, not templates. |
