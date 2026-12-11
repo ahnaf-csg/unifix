@@ -17,28 +17,19 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import User
-from accounts.permissions import admin_required, can_manage_account, get_complaint_for_user, super_admin_required
+from accounts.permissions import (
+    admin_required,
+    can_manage_account,
+    get_complaint_for_user,
+    super_admin_required,
+    visible_complaints,
+)
 from complaints.models import Attachment, Category, Complaint, ComplaintUpdate, Department, Rating, Support
+from complaints.search import find_complaint, search_complaints, search_people
 from complaints.views import send_attachment, update_detail
 
 from .forms import ACTION_FORMS, ReassignForm, UserCreateForm, UserEditForm
-
-# Statuses that have a due date that still matters (docs/03 §5 is_overdue).
-DUE_STATUSES = [Complaint.Status.VERIFIED, Complaint.Status.IN_PROGRESS, Complaint.Status.REOPENED]
-
-
-def visible_complaints(user):
-    """Own department for a Dept Admin, all for the Super Admin (VR-02)."""
-    complaints = Complaint.objects.select_related("category", "department", "reporter")
-    if user.is_super_admin():
-        return complaints
-    return complaints.filter(department_id=user.department_id)
-
-
-def overdue(complaints):
-    """The same rule as Complaint.is_overdue (docs/03 §5), as a database filter."""
-    return complaints.filter(due_date__lt=timezone.localdate(), status__in=DUE_STATUSES)
-
+from .reports import DUE_STATUSES, overdue
 
 def resolved_this_week(complaints):
     """resolved_at in the last 7 days, whatever the status is now (docs/02 §4, CR-16)."""
@@ -80,10 +71,16 @@ def dashboard(request):
 def queue(request):
     """A-02 Complaint queue with filters, search and sort (docs/04 A-02).
 
-    All filters are GET parameters, so a filtered queue can be bookmarked.
+    All filters are GET parameters, so a filtered queue can be bookmarked. Also the
+    target of the top-bar search (C-18): an exact tracking ID the admin may see opens
+    A-03 directly, whatever the other filters say (docs/04 Search).
     """
-    complaints = visible_complaints(request.user).annotate(supporters=Count("supports"))
     params = request.GET
+    query = params.get("q", "").strip()
+    found = find_complaint(request.user, query)
+    if found:
+        return redirect("console:complaint_detail", tracking_id=found.tracking_id)
+    complaints = visible_complaints(request.user).annotate(supporters=Count("supports"))
 
     status = params.get("status", "open")
     if status == "open":
@@ -113,16 +110,7 @@ def queue(request):
     resolved_week = params.get("resolved") == "week"
     if resolved_week:
         complaints = resolved_this_week(complaints)
-    query = params.get("q", "").strip()
-    if query:
-        complaints = complaints.filter(
-            Q(tracking_id__icontains=query)
-            | Q(title__icontains=query)
-            | Q(room__icontains=query)
-            | Q(reporter__full_name__icontains=query)
-            | Q(reporter__student_id__icontains=query)
-            | Q(reporter__email__icontains=query)
-        )
+    complaints = search_complaints(complaints, query, people=True)
 
     sort = "updated" if params.get("sort") == "updated" else "due"
     if sort == "due":
@@ -293,13 +281,6 @@ def student_scope(user):
         return students, Complaint.objects.all()
     own = Complaint.objects.filter(department_id=user.department_id)
     return students.filter(pk__in=own.values("reporter")), own
-
-
-def search_people(users, query):
-    """?q= on name, student ID or email ("contains", case-insensitive)."""
-    if not query:
-        return users
-    return users.filter(Q(full_name__icontains=query) | Q(student_id__icontains=query) | Q(email__icontains=query))
 
 
 @admin_required
