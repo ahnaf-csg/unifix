@@ -1,0 +1,16 @@
+{# Admin search results head (C-18, Sprint 5; docs/04 Search): shown instead of the page title on #}
+{# A-02, A-04 and SA-02 when ?q= is set. tabs come from console/views.py search_tabs(): one per #}
+{# page with its row count for q under that page's default filters (VR-14: own scope only). #}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Search results for “{{ query }}”</h1>
+    <p class="page-sub">
+      {% if user.is_super_admin %}All departments · complaints, students and users{% else %}{{ user.department.name }} · complaints and students in your department{% endif %}
+    </p>
+  </div>
+</div>
+<nav class="tab-list" aria-label="Search results">
+  {% for tab in tabs %}
+    <a class="tab" href="{{ tab.url }}?q={{ query|urlencode }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }} ({{ tab.count }})</a>
+  {% endfor %}
+</nav>

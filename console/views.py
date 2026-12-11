@@ -13,6 +13,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Avg, Count, F, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -28,8 +29,23 @@ from complaints.models import Attachment, Category, Complaint, ComplaintUpdate, 
 from complaints.search import find_complaint, search_complaints, search_people
 from complaints.views import send_attachment, update_detail
 
-from .forms import ACTION_FORMS, ReassignForm, UserCreateForm, UserEditForm
-from .reports import DUE_STATUSES, overdue
+from .forms import ACTION_FORMS, ReassignForm, ReportPeriodForm, UserCreateForm, UserEditForm
+from .reports import (
+    DUE_STATUSES,
+    category_counts,
+    default_period,
+    department_counts,
+    department_scorecard,
+    hotspots,
+    monthly_trend,
+    overdue,
+    resolution_by_department,
+    status_counts,
+    summary_cards,
+    suspended_users,
+    weekly_trend,
+)
+
 
 def resolved_this_week(complaints):
     """resolved_at in the last 7 days, whatever the status is now (docs/02 §4, CR-16)."""
@@ -38,7 +54,7 @@ def resolved_this_week(complaints):
 
 @admin_required
 def dashboard(request):
-    """A-01 Dashboard: cards and tables (Sprint 4); charts follow in Sprint 5 (C-14).
+    """A-01 Dashboard: cards and tables (Sprint 4) and charts (Sprint 5), C-14.
 
     Dept Admins see their own department; the Super Admin sees all departments (VR-02).
     Each card links to the A-02 list whose rows it counts (docs/04 A-01).
@@ -62,6 +78,10 @@ def dashboard(request):
         .annotate(supporters=Count("supports"))
         .filter(supporters__gte=1)
         .order_by("-supporters", "due_date", "tracking_id")[:5],
+        # Charts (Sprint 5, CR-17): plain lists from console/reports.py.
+        "status_rows": status_counts(complaints),
+        "category_rows": category_counts(complaints),
+        "weekly_rows": weekly_trend(complaints, today),
         "today": today,
     }
     return render(request, "console/dashboard.html", context)
@@ -135,13 +155,18 @@ def queue(request):
             "overdue": overdue_only,
             "resolved_week": resolved_week,
             "query": query,
+            "tabs": search_tabs(request.user, query, "complaints"),
             "sort": sort,
         },
     )
 
 
 def history_entries(complaint):
-    """Full history for A-03 with actor names; consecutive "Me too" entries grouped (docs/04 A-03)."""
+    """Full history for A-03 with actor names; consecutive "Me too" entries grouped (docs/04 A-03).
+
+    Sprint 5: a rated complaint ends with "Rated <n> ★" by the reporter, with the
+    comment as its note. Rate writes no ComplaintUpdate, so it comes from the Rating row.
+    """
     entries = []
     for update in complaint.updates.select_related("actor", "from_department", "to_department"):
         last = entries[-1] if entries else None
@@ -156,6 +181,17 @@ def history_entries(complaint):
             "note": update.note,
             "is_internal": update.is_internal,
             "created_at": update.created_at,
+        })
+    rating = Rating.objects.filter(complaint=complaint).select_related("student").first()
+    if rating:
+        entries.append({
+            "action": f"Rated {rating.stars} ★",
+            "is_support": False,
+            "actors": [rating.student.full_name],
+            "detail": "",
+            "note": rating.comment,
+            "is_internal": False,
+            "created_at": rating.created_at,
         })
     return entries
 
@@ -283,6 +319,30 @@ def student_scope(user):
     return students.filter(pk__in=own.values("reporter")), own
 
 
+def search_tabs(user, query, current):
+    """The admin search results tabs (C-18; docs/04 Search) for A-02, A-04 and SA-02.
+
+    One dict per tab: label, url, count and whether it is the `current` page. Each
+    count is that page's rows for `query` with its default filters, in the user's
+    scope (VR-14): open complaints, students in scope, and (Super Admin) all users.
+    No tabs without a query.
+    """
+    if not query:
+        return []
+    complaints = visible_complaints(user).filter(status__in=Complaint.OPEN_STATUSES)
+    students, _ = student_scope(user)
+    tabs = [
+        ("complaints", "Complaints", "console:queue", search_complaints(complaints, query, people=True)),
+        ("students", "Students", "console:student_list", search_people(students, query)),
+    ]
+    if user.is_super_admin():
+        tabs.append(("users", "Users", "console:user_list", search_people(User.objects.all(), query)))
+    return [
+        {"label": label, "url": reverse(url_name), "count": rows.count(), "current": key == current}
+        for key, label, url_name, rows in tabs
+    ]
+
+
 @admin_required
 def student_list(request):
     """A-04 Students: read-only for Dept Admins (docs/04 A-04)."""
@@ -293,7 +353,8 @@ def student_list(request):
         filed=Count("complaints", filter=in_scope, distinct=True),
         open=Count("complaints", filter=in_scope & Q(complaints__status__in=Complaint.OPEN_STATUSES), distinct=True),
     ).order_by("full_name")
-    return render(request, "console/student_list.html", {"students": students, "query": query})
+    context = {"students": students, "query": query, "tabs": search_tabs(request.user, query, "students")}
+    return render(request, "console/student_list.html", context)
 
 
 @admin_required
@@ -311,6 +372,48 @@ def student_detail(request, pk):
         "can_manage": can_manage_account(request.user, student),
     }
     return render(request, "console/student_detail.html", context)
+
+
+# --- Reports (SA-01; C-14, Sprint 5, CR-17) -----------------------------------
+
+
+@super_admin_required
+def reports(request):
+    """SA-01 Reports: Super Admin only. Every figure comes from console/reports.py.
+
+    The date range (`from`, `to`) applies only to the "in period" figures; "now"
+    figures ignore it (docs/02 §4 period rule). A refused range shows its errors
+    and the default range ("Last 6 months").
+    """
+    today = timezone.localdate()
+    start, end = default_period(today)
+    period_errors = []
+    if "from" in request.GET or "to" in request.GET:
+        form = ReportPeriodForm(request.GET)
+        if form.is_valid():
+            start, end = form.cleaned_data["from"], form.cleaned_data["to"]
+        else:
+            period_errors = [message for errors in form.errors.values() for message in errors]
+            form = ReportPeriodForm(initial={"from": start, "to": end})
+    else:
+        form = ReportPeriodForm(initial={"from": start, "to": end})
+
+    complaints = visible_complaints(request.user)  # every complaint (Super Admin)
+    departments = Department.objects.all()
+    context = {
+        "form": form,
+        "period_errors": period_errors,
+        "start": start,
+        "end": end,
+        "cards": summary_cards(complaints, User.objects.filter(role=User.Role.STUDENT), start, end),
+        "scorecard": department_scorecard(complaints, departments, start, end),
+        "hotspots": hotspots(complaints, start, end),
+        "suspended": suspended_users(User.objects.select_related("department")),
+        "department_rows": department_counts(complaints, departments, start, end),
+        "monthly_rows": monthly_trend(complaints, start, end),
+        "resolution_rows": resolution_by_department(complaints, departments, start, end),
+    }
+    return render(request, "console/reports.html", context)
 
 
 # --- User accounts (SA-02, SA-03; C-12, VR-12, Sprint 4) ---------------------
@@ -348,6 +451,7 @@ def user_list(request):
         "state": state,
         "state_choices": User.AccountState.choices,
         "query": query,
+        "tabs": search_tabs(request.user, query, "users"),
     }
     return render(request, "console/user_list.html", context)
 

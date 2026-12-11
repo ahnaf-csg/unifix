@@ -8,6 +8,7 @@ from datetime import timedelta
 
 from django import forms
 from django.contrib.auth.forms import BaseUserCreationForm
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from accounts.models import NSU_EMAIL_DOMAIN, User
@@ -180,6 +181,36 @@ class UserEditForm(NsuEmailMixin, forms.ModelForm):
             if role_locked:
                 self.fields["role"].disabled = True
                 self.fields["role"].help_text = "You cannot change the role of your own account."
+
+
+class ReportPeriodForm(forms.Form):
+    """SA-01 date filter (Sprint 5, CR-17): `from` and `to`, both inclusive (docs/02 §4).
+
+    "from" is a Python keyword, so the two fields are added in __init__ under their
+    URL names. Refused: From after To, To after today, a range over 24 months.
+    """
+
+    MAX_MONTHS = 24
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["from"] = forms.DateField(label="From", widget=forms.DateInput(attrs={"type": "date"}))
+        self.fields["to"] = forms.DateField(label="To", widget=forms.DateInput(attrs={"type": "date"}))
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("from"), cleaned.get("to")
+        if start is None or end is None:
+            return cleaned
+        if start > end:
+            raise ValidationError("From must be on or before To.")
+        if end > timezone.localdate():
+            raise ValidationError("To cannot be in the future.")
+        # Whole months from `start` to `end`, counting a month once its day is reached.
+        months = (end.year - start.year) * 12 + end.month - start.month + (1 if end.day >= start.day else 0)
+        if months > self.MAX_MONTHS:
+            raise ValidationError(f"Choose a range of at most {self.MAX_MONTHS} months.")
+        return cleaned
 
 
 # URL action slug → form (docs/05 action mapping). Start review needs no input.

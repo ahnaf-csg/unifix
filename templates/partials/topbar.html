@@ -15,10 +15,15 @@
 
   {% if user.is_authenticated %}
     <div class="topbar-right">
-      {# Search (C-18) is built in Sprint 5; shown disabled so the layout is final. #}
-      <input class="topbar-search" type="search" aria-label="Search" disabled
-             title="Search arrives in Sprint 5"
-             placeholder="{% if user.is_student %}Search your complaints by tracking ID, title or room{% else %}Search complaints, students, tracking IDs{% endif %}">
+      {# Search (C-18, Sprint 5): a GET form that opens the role's complaint list with ?q= #}
+      {# (S-03 or A-02; docs/04 Search). The lists and A-04, SA-02 show the current q here. #}
+      {% with page=request.resolver_match.view_name %}
+        <form role="search" method="get" action="{% if user.is_student %}{% url 'student:complaint_list' %}{% else %}{% url 'console:queue' %}{% endif %}">
+          <input class="topbar-search" type="search" name="q" aria-label="Search"
+                 {% if page == 'student:complaint_list' or page == 'console:queue' or page == 'console:student_list' or page == 'console:user_list' %}value="{{ request.GET.q }}"{% endif %}
+                 placeholder="{% if user.is_student %}Search your complaints by tracking ID, title or room{% else %}Search complaints, students, tracking IDs{% endif %}">
+        </form>
+      {% endwith %}
       {# Bell (C-11): the unread number is the cue; the gold dot is an accent (CR-14). #}
       {# unread_count comes from notifications.context_processors.unread_count. #}
       <a class="bell" href="{% url 'notifications:list' %}"

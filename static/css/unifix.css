@@ -75,8 +75,9 @@ body:not(:has(> .sidebar)) > .main { max-width: 480px; margin: 40px auto; paddin
 .topbar-left { justify-self: start; display: flex; align-items: center; }
 .topbar-center { justify-self: center; }
 .topbar-right { justify-self: end; display: flex; align-items: center; gap: 14px; min-width: 0; max-width: 100%; }
-/* Only the search box shrinks; the bell and user menu keep their size on one line. */
-.topbar-right > :not(.topbar-search) { flex-shrink: 0; white-space: nowrap; }
+/* Only the search form shrinks; the bell and user menu keep their size on one line. */
+.topbar-right > :not([role="search"]) { flex-shrink: 0; white-space: nowrap; }
+.topbar-right > [role="search"] { display: flex; flex: 0 1 260px; min-width: 0; margin: 0; }
 
 /* Centre group: NSU logo beside the UniFix wordmark, subtitle underneath.
    align-items: center puts the logo and the text block on one centre line. */
@@ -86,11 +87,11 @@ body:not(:has(> .sidebar)) > .main { max-width: 480px; margin: 40px auto; paddin
 .topbar-logo { display: block; height: 44px; width: auto; flex: none; padding: 4px; background: var(--on-navy); border-radius: 8px; }
 .brand small { display: block; font-weight: normal; font-size: 11px; color: var(--on-navy-muted); }
 
-/* Search: magnifier icon on the left; collapses to just the icon on phones. */
+/* Search (C-18): a GET form with one field, magnifier icon on the left; below 1000 px
+   it collapses to just the icon and widens while it has focus (FB-19). */
 .topbar-search {
-  width: 260px;
+  width: 100%;
   min-width: 120px;
-  flex: 0 1 260px;
   border: 1px solid transparent;
   border-radius: 6px;
   padding: 8px 12px 8px 32px;
@@ -98,7 +99,6 @@ body:not(:has(> .sidebar)) > .main { max-width: 480px; margin: 40px auto; paddin
   font: inherit;
   font-size: 13px;
 }
-.topbar-search:disabled { opacity: .85; }
 /* Bell: link to the notifications page. With unread notifications it shows the
    number (the main cue) and a small gold dot (accent, CR-14). */
 .bell {
@@ -153,9 +153,6 @@ body:not(:has(> .sidebar)) > .main { max-width: 480px; margin: 40px auto; paddin
 }
 .sidebar-link:hover { background: var(--navy-2); text-decoration: none; }
 .sidebar-link-active { background: var(--navy-2); color: var(--on-navy); font-weight: bold; border-left: 3px solid #8fb8ff; }
-/* Pages not built yet are listed but not clickable. */
-.sidebar-link[aria-disabled="true"] { opacity: .55; cursor: default; }
-.sidebar-link[aria-disabled="true"]:hover { background: none; }
 
 /* ---------- 6. Cards ---------- */
 .card {
@@ -356,7 +353,7 @@ form:has(input[name="login_type"][value="staff"]:checked) .tab-panel[data-tab="s
 .row-overdue td { background: #fff6f5; }
 .row-overdue td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
 /* Action bar: one .action per C-05 button. An open <details> form takes a full row. */
-.action-bar { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-start; }
+.action-bar { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-start; }  /* FB-13: more room between buttons */
 .action { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .action:has(details[open]) { flex-basis: 100%; }
 .action-hint { font-size: 11px; color: var(--muted); max-width: 150px; }
@@ -370,7 +367,6 @@ form:has(input[name="login_type"][value="staff"]:checked) .tab-panel[data-tab="s
 .page-head > .action-form { margin-bottom: 20px; }
 .reporter-card-person { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; overflow-wrap: anywhere; }
 .reporter-card .text-muted { font-size: 12px; }
-.link-disabled { display: inline-block; margin-top: 8px; color: var(--muted); font-size: 12px; cursor: default; }
 .timeline-internal .timeline-note { background: #fff8e6; border: 1px dashed #f1dca6; }
 .timeline .timeline-internal::before { background: var(--warn); }
 
@@ -394,6 +390,32 @@ form:has(input[name="login_type"][value="staff"]:checked) .tab-panel[data-tab="s
 .rating-input input { width: auto; }
 .rating-input label:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 
+/* ---------- 11f. Sprint 5 (CR-17; from docs/mockups/final/mockup.css) ----------
+   Charts are plain CSS, no JavaScript. The mockups call .chart-bar ".bar" and
+   .chart-col ".col" (docs/05 §5). Bar width and column height come from the
+   percent worked out in console/reports.py, set as an inline style. */
+/* Bars for counts and times; the number is printed beside each bar. */
+.chart-bars { display: grid; grid-template-columns: minmax(0, max-content) 1fr 3.5em; gap: 8px 10px; align-items: center; font-size: 12px; }
+.bar-label { overflow-wrap: anywhere; }
+.bar-track { height: 14px; background: #f0f3f8; border-radius: 3px; }
+.chart-bar { display: block; height: 100%; background: var(--primary); border-radius: 3px; }
+.bar-value { font-weight: bold; text-align: right; white-space: nowrap; }
+/* Columns for trends; the second series (Resolved) uses the teal card accent. */
+.chart-columns { display: flex; gap: 6px; align-items: flex-end; padding-top: 18px; border-bottom: 1px solid var(--border); }
+.chart-col { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.col-plot { height: 150px; width: 100%; display: flex; gap: 3px; align-items: flex-end; justify-content: center; }
+.col-bar { position: relative; width: 18px; min-height: 2px; background: var(--primary); border-radius: 3px 3px 0 0; }
+.col-bar-alt { background: #0d8a7a; }
+.col-value { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 2px; font-size: 11px; font-weight: bold; }
+.col-label { margin: 6px 0 2px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.chart-legend { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.legend-key { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 8px; background: var(--primary); border-radius: 2px; }
+.legend-key:first-child { margin-left: 0; }
+.legend-key-alt { background: #0d8a7a; }
+/* Admin search results tabs (console/search_tabs.html): links, not the radio tabs of P-01. */
+a.tab { text-decoration: none; }
+a.tab[aria-current="page"] { color: var(--primary); background: var(--primary-soft); border-bottom-color: var(--gold); }
+
 /* ---------- 12. Text helpers ---------- */
 .text-muted { color: var(--muted); }
 .text-mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); }
@@ -403,10 +425,33 @@ form:has(input[name="login_type"][value="staff"]:checked) .tab-panel[data-tab="s
   .user-menu > span:not(.avatar) { display: none; }  /* name and role; the avatar stays */
 }
 @media (max-width: 1000px) {
-  /* Logo and wordmark on the first row, tools on a second row. */
+  /* FB-19 (Sprint 5): the three zones stay on one row. Search shows as its magnifier
+     icon and widens while it has focus (CSS :focus-within, no JavaScript); the bell
+     shows a bell icon and the unread number (its aria-label still says "Notifications"). */
   .topbar { row-gap: 8px; column-gap: 8px; padding: 8px 12px; }
-  .topbar-right { grid-column: 1 / -1; justify-self: stretch; justify-content: flex-end; gap: 8px; }
+  .topbar-right { gap: 8px; }
   .user-menu { padding-left: 8px; border-left: none; }
+  .topbar-right > [role="search"] { flex: 0 0 auto; }
+  .topbar-search { width: 36px; min-width: 36px; padding: 8px 0 8px 34px; background-position: center; }
+  .topbar-search::placeholder { color: transparent; }
+  [role="search"]:focus-within .topbar-search { width: 180px; padding-right: 10px; background-position: 10px center; }
+  .bell {
+    font-size: 0;  /* hides the word "Notifications"; the number keeps its size */
+    padding: 8px 10px 8px 30px;
+    background: rgba(255, 255, 255, .12) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M4 11V7a4 4 0 0 1 8 0v4l1.5 2h-11z'/%3E%3Cpath d='M6.5 15h3'/%3E%3C/svg%3E") no-repeat 9px center;
+    min-height: 33px;
+  }
+  .bell:hover { background-color: rgba(255, 255, 255, .2); }
+  .bell-count { font-size: 13px; margin-left: 0; }
+}
+@media (min-width: 640px) and (max-width: 1000px) {
+  /* While the search has focus there is no room for the avatar and Log out on one row. */
+  .topbar-right:focus-within .user-menu { display: none; }
+}
+@media (max-width: 639px) {
+  /* Phones: logo and wordmark on the first row, tools on a second row. */
+  .topbar-right { grid-column: 1 / -1; justify-self: stretch; justify-content: flex-end; }
+  .topbar-right > [role="search"] { margin-right: auto; }
 }
 
 /* ---------- 13b. Phones and small tablets (NFR-05) ---------- */
@@ -420,13 +465,15 @@ form:has(input[name="login_type"][value="staff"]:checked) .tab-panel[data-tab="s
   /* Phones: the logo shrinks first; search collapses to its magnifier icon. */
   .brand { gap: 8px; }
   .topbar-logo { height: 38px; }
-  .topbar-search { flex: 0 0 36px; width: 36px; min-width: 36px; padding: 8px 0 8px 34px; background-position: center; margin-right: auto; }
-  .topbar-search::placeholder { color: transparent; }
-  .topbar-search:focus { flex-basis: 180px; width: 180px; background-position: 10px center; }
   .sidebar { display: flex; gap: 4px; overflow-x: auto; padding: 8px; }
   .sidebar-label { display: none; }
   .sidebar-link { white-space: nowrap; margin: 0; }
   .sidebar-link-active { border-left: none; border-bottom: 3px solid #8fb8ff; }
   .main { padding: 20px 16px; }
   body:not(:has(> .sidebar)) > .main { margin-top: 20px; }
+  /* FB-13 (Sprint 5): calmer phone pages. Less space under the page title, and stat
+     cards two per row instead of one tall card each. */
+  .page-sub { margin-bottom: 16px; }
+  .page-head { row-gap: 0; }
+  .row > .card-stat { min-width: 140px; flex-basis: 140px; }
 }

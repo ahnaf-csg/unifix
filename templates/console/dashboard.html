@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-{# A-01 Dashboard: cards and tables (Sprint 4, C-14); charts follow in Sprint 5. #}
+{# A-01 Dashboard: cards and tables (Sprint 4, C-14) and charts (Sprint 5, CR-17; plain CSS, no JavaScript). #}
 {# Own department for a Dept Admin, all departments for the Super Admin (VR-02). No gender anywhere (VR-16). #}
 {# Each card links to the A-02 list whose rows it counts (docs/02 §4, docs/04 A-01). #}
 <div class="page-head">
@@ -74,5 +74,22 @@
   {% endif %}
 </div>
 
-<p class="form-help section">Charts (by status, by category, weekly trend) arrive in Sprint 5.</p>
+{# Charts: definitions in docs/02 §4, numbers from console/reports.py. #}
+<div class="row section">
+  <div class="card">
+    <h2>By status</h2>
+    {% include "console/chart_bars.html" with rows=status_rows %}
+    <p class="form-help">All complaints, by current status.</p>
+  </div>
+  <div class="card">
+    <h2>By category</h2>
+    {% include "console/chart_bars.html" with rows=category_rows %}
+    <p class="form-help">All complaints, by category.</p>
+  </div>
+  <div class="card">
+    <h2>Weekly trend</h2>
+    {% include "console/chart_columns.html" with rows=weekly_rows %}
+    <p class="form-help">New complaints per week, last 8 weeks (week starting).</p>
+  </div>
+</div>
 {% endblock %}

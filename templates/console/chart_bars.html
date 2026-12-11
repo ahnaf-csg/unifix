@@ -1,0 +1,14 @@
+{# One bar chart, plain CSS, no JavaScript (C-14, Sprint 5; docs/04 A-01, SA-01). #}
+{# rows: dicts from console/reports.py with label, value, percent (bar length) and an #}
+{# optional display (the text beside the bar, e.g. "5.0 d"). The number is always printed. #}
+{% if rows %}
+  <div class="chart-bars">
+    {% for row in rows %}
+      <span class="bar-label">{{ row.label }}</span>
+      <span class="bar-track" aria-hidden="true"><span class="chart-bar" style="width: {{ row.percent }}%"></span></span>
+      <span class="bar-value">{% if row.display %}{{ row.display }}{% else %}{{ row.value }}{% endif %}</span>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="text-muted">{{ empty|default:"No complaints yet." }}</p>
+{% endif %}
