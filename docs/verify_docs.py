@@ -10,9 +10,13 @@ scr=set(re.findall(r'^### ((?:P|S|A|SA)-\d+)',D['04_screens.md'],re.M))
 for x in re.findall(r'^### A-06 Notifications · (A-07)',D['04_screens.md'],re.M): scr.add(x)
 print('Screens defined:',len(scr),sorted(scr))
 issues=[]
+# IDs that 07/08 name before 02 defines them (docs/07, CR-18): listed separately, not issues.
+PLANNED={'C-19'}
+planned_seen=set()
 for fn,t in D.items():
     for m in re.finditer(r'\b(C|OP|VR|NFR|UC|FB|CR)-(\d+)\b',t):
         k=m.group(0)
+        if k in PLANNED and k not in defs[m.group(1)]: planned_seen.add(k); continue
         if k not in defs[m.group(1)]: issues.append(f'{fn}: undefined {k}')
     for m in re.finditer(r'\b((?:SA|S|A|P)-\d\d)\b',t):
         if m.group(1) not in scr: issues.append(f'{fn}: undefined screen {m.group(1)}')
@@ -39,4 +43,5 @@ print('Events:',ev)
 fields05=set(re.findall(r'^\| `(\w+)`',D['05_data_dictionary.md'],re.M))|{'verified_at','resolved_at','closed_at','created_at','updated_at','from_status','to_status','from_department','to_department'}
 for f in set(re.findall(r'`(\w+)=',D['03_workflow.md'])):
     if f not in fields05: issues.append(f'03 sets field {f} not in 05')
+print('Planned IDs, not defined yet:',sorted(planned_seen) or 'none')
 print('\nISSUES:'); print('\n'.join(sorted(set(issues))) or 'none')

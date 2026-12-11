@@ -81,6 +81,28 @@
 | Nov 2026 | C-10 Withdraw and C-17 Rating are core; no longer kept in view | Both are built (Sprint 3) or being built (Sprint 4) |
 | Nov 2026 | One-off exception: the `update-1-release` tag (31 Oct 2026) sits on the `update-1` branch for the Update 1 presentation and is not on `main`. From now on tags are made only by the chained merge command in `CONTRIBUTING.md`, on the merge commit in `main` | The presentation needed a fixed version before Sprint 3 was merged; tags on `main` stay one per sprint |
 | Nov 2026 | Older versions are run only from separate copies (`unifix-demo`, `unifix-s1` … `unifix-s3`), never by switching branches in the main folder; handovers never suggest swapping databases for a demo | Switching branches over one database and media folder mixes data and migrations |
+| Dec 2026 | Three instructor updates in total: Update 1 (31 Oct 2026, `update-1-release`), Update 2, and Update 3, the final one (Dec 2026), which shows Sprint 5 (`v0.6-sprint5`) | The course schedule; replaces the open "Updates 2–4" in `11` |
+| Dec 2026 | Version tags continue with `v0.6-sprint5` (Sprint 5), made by the merge chain in `CONTRIBUTING.md`; final release `v1.0` | Tags line up with sprints |
+| Dec 2026 | Sprint 5 scope (CR-17): A-01 charts and SA-01 reports (C-14), top-bar search (C-18), polish pass (FB-13, FB-19, leftover sprint labels, a seed example for D4, "Rated" in the A-03 history, favicon) | Completes the core features before Update 3 |
+| Dec 2026 | OP-10 (auto-close) and OP-11 (email copies) are not picked for Update 3 | Not enough time before the final update; both stay optional |
+| Dec 2026 | The chat assistant asked for in FB-20 is planned as C-19 in Sprint 6 (CR-18). Sprint 5 changes nothing in `02`–`05` for it; C-19 is defined in `02` in Sprint 6, and until then `verify_docs.py` lists it as a planned ID instead of an issue. It reuses the SA-01 report functions (`console/reports.py`) and the C-18 search functions (`complaints/search.py`); its relation to OP-02 (self-help chatbot) is settled in Sprint 6 | The instructor asked for it (FB-20); building it on the same functions keeps one set of rules |
+| Dec 2026 | `User.suspended_at` (DateTime, null): set by `suspend()`, cleared by `reactivate()`, kept by `soft_delete()`; no data migration, so accounts suspended earlier have no date and sort last; the seed suspends Arif once and leaves him as he is on a second run | SA-01 "Recently suspended users" needs an order (closes the keep-in-view row) |
+| Dec 2026 | SA-01 period rule (`02` §4): the date filter applies to figures about events in a time span (resolution time, ratings, reopen actions, hotspots, by department, monthly trend); Total open, Overdue, Active students and the scorecard's Open and Overdue are "now". Each card's caption says "now" or "in period"; "Across <n> departments" counts departments with at least one open complaint | A card's number keeps equalling the rows of the list it opens; the presenter can explain why some figures ignore the filter |
+| Dec 2026 | SA-01 date filter: From, To and a "Last 6 months" link (default: first day of the month five months back to today); From after To, To after today or more than 24 months is refused and the default shown | As in mockup 07; the monthly trend stays readable |
+| Dec 2026 | SA-01 cards: Average resolution time and Average rating are plain cards (no link); Active students opens SA-02 `?role=student&state=active` | Mockup 07 linked the first two to Reports itself and Active students to all students (10 rows for 9) |
+| Dec 2026 | Scorecard "Reopened" = Reopen actions in the period; the scorecard lists departments by name and both department charts use the By department order (most complaints first, then by name) | Counts events in the period like the other period figures; the order of mockup 07 |
+| Dec 2026 | Recently suspended users: currently suspended accounts, students and admins, latest first, top 5, not filtered by date (labelled so); admins link to SA-03 and show "–" for student ID and complaints | Names who is locked out now; an admin can be suspended too |
+| Dec 2026 | Hotspots: complaints submitted in the period, any status, grouped by building + room (rooms compared as in the duplicate rule; a blank room is its own group); top 5; ties of the top category go to the most recently reported | Same room rule as duplicates; the order of mockup 07 |
+| Dec 2026 | A-01 charts: By status shows all nine statuses in workflow order, zeros included; By category only categories with complaints, most first; bars scale to 100 % of the largest value, the tallest column to 85 % (room for its number) | As in mockups 01 and 02 |
+| Dec 2026 | Chart classes are `chart-bar` and `chart-col` (component prefix, `05` §1); `mockups/final/mockup.css` stays as it is (`bar`, `col`), the mapping is in `05` §5 | Names follow the convention; the mockups stay a record of the spec |
+| Dec 2026 | Top-bar search is a GET form to the role's complaint list (S-03 or A-02). An exact tracking ID opens the complaint only on the complaint lists (S-03, A-02); A-04, SA-02 and the Students and Users tabs never redirect, not even for an exact student ID | Only tracking IDs are unique and meaningful to jump to (`04` Search) |
+| Dec 2026 | Admin search results tabs: Complaints and Students for a Dept Admin; Complaints, Students and Users for the Super Admin. Each tab is the built page (A-02, A-04, SA-02) with its own filters and search form; the subtitle shows no rule ID (I-78) | Matches both mockups 13/14 and `04` (SA-02 for the Super Admin); no second copy of the pages |
+| Dec 2026 | Search and scope as plain functions: `complaints/search.py` (`search_complaints()`, `search_people()`, `find_complaint()`); `visible_complaints(user)` and `own_and_supported(user)` move to `accounts/permissions.py` (for a student `visible_complaints()` is exactly `own_and_supported()`) | One place for scope rules (VR-14); reused by the chat assistant in Sprint 6 |
+| Dec 2026 | Report calculations as plain functions in `console/reports.py` that take a queryset and dates and return dicts | Testable without pages; reused in Sprint 6 |
+| Dec 2026 | D4 seed example: a 15th complaint, UF-0015 (Housekeeping, Waste & bins, Sakib Hossain), resolved 14 days before the seed day | D4 can be shown without a shell; Facilities, Rafiq and the S-01, S-04 and search mockups stay unchanged |
+| Dec 2026 | FB-19: from 640 to 1000 px the top bar stays on one row; search shows as its icon and widens on focus (`:focus-within`), the bell shows an icon and the number; CSS only | Fixes the two-row top bar without JavaScript |
+| Dec 2026 | A-03 history shows "Rated <n> ★" with the comment, built from the `Rating` row (Rate still writes no history row) | Admins see the rating in the complaint's story |
+| Dec 2026 | Favicon: `static/img/favicon.svg`, a white "U" on NSU Navy | Tabs are recognisable; an SVG needs no image tools |
 
 ## Keep in View
 
@@ -98,11 +120,30 @@
 | Super Admin acting on another department | No extra notification to that department's admins | Notify the department's admins when the Super Admin acts on their complaint |
 | Reassign and the category | Category kept on reassign (D2) | The Super Admin re-picks a category of the new department |
 | Reassign and the old department | Only the reporter and the new department's admins are notified | Also notify the old department's admins, so the complaint does not silently leave their queue (I-86) |
-| Suspension date | No date stored; SA-01 "Recently suspended users" (Sprint 5) has nothing to sort by | Add `User.suspended_at` in Sprint 5 if the table needs an order |
-| Top bar at 700–960 px (FB-19) | Wraps to two rows | Fix in the Sprint 5 polish pass |
 | Login protection (FB-16) | No protection beyond Django's password checks; no code this sprint | First choice: a reCAPTCHA checkbox on the login page. Fallback: lock login for a few minutes after 5 failed attempts |
 
 Instructor feedback and iteration changes are tracked in `08_iteration_log.md`.
+
+## Ownership Register (report items)
+
+The final report presents 14 items. Owners are kept in the planning project by design; this register records the numbers and features only, and commits and walkthroughs refer to the numbers (e.g. "#13").
+
+| # | Feature |
+|---|---|
+| #1 | Login |
+| #2 | Registration |
+| #3 | Student dashboard |
+| #4 | New complaint step 1 (duplicate check, Me too) |
+| #5 | New complaint step 2 (details, evidence) |
+| #6 | Complaint details (timeline, files, Withdraw) |
+| #7 | Admin dashboard (cards, tables, charts) |
+| #8 | Search (name, tracking ID, title, top bar) |
+| #9 | Admin complaint actions |
+| #10 | Super Admin user management |
+| #11 | Confirm fix or reopen |
+| #12 | Rating |
+| #13 | Reports (SA-01) |
+| #14 | Notifications and bell |
 
 ## Change History
 
@@ -120,3 +161,4 @@ Instructor feedback and iteration changes are tracked in `08_iteration_log.md`.
 | Oct 2026 | Sprint 3 doc-first changes: optional gender and avatars, VR-16 (CR-13); NSU Navy chrome and tokens (CR-14); login protection kept in view (FB-16); Sprint 3 decisions; fixes I-54 to I-64 | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, `diagrams/er_diagram.*` |
 | Oct 2026 | Final mockups (CR-03 done, CR-15): `mockups/final/` with README, user stories `11`, Sprint 4/5 split in `01`, A-01 metric definitions and column trend charts in `02` §4, sprint notes and A-04 count scope in `04`, decisions, I-65 to I-68 | 00, 01, 02, 04, 07, 08, 09, 11, `mockups/final/` |
 | Nov 2026 | Sprint 4 doc-first changes (CR-16): `reject_reason` and the reason list (D1), D2–D4, notification messages for Confirm, Reopen, Reassign and Rate, Reactivate row, `student_actions()`, `reopen_deadline`, `can_manage_account()`, account state rules, A-01 definitions and the A-02 `resolved=week` filter, A-04/A-05 scope, SA-02/SA-03 fields, VR-13 for all in-app accounts, account state badges, Sprint 4 classes, seed offset and additions, C-10/C-17 no longer kept in view, fixes I-69 to I-87; tag and old-version rules | 02, 03, 04, 05, 06, 07, 08, 09, 11, `mockups/final/README.md`, `diagrams/er_diagram.*`, CLAUDE.md, CONTRIBUTING.md |
+| Dec 2026 | Sprint 5 doc-first changes (CR-17): A-01 chart and SA-01 definitions with the period rule, `User.suspended_at`, search rules and tabs, report and search functions, chart classes, seed UF-0015, FB-19, Rated history entry, favicon; ownership register; three-update plan; OP-10/OP-11 not picked; chat assistant planned (FB-20, CR-18); fixes I-88 onwards | 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, `diagrams/er_diagram.*`, `verify_docs.py`, CHANGELOG.md |

@@ -4,7 +4,7 @@ User stories for the three roles, with acceptance criteria linked to the rules i
 
 **Format.** *As a <role>, I want <goal>, so that <benefit>.* Each acceptance criterion (AC) is a checkable statement; a criterion that enforces a rule names it. Stable IDs `US-xx` follow the rule in `00_README.md` §3: never reused, removed stories are marked *(removed)*.
 
-**Status.** `v0.2` = built in Sprint 1, `v0.3` = Sprint 2, `v0.4` = Sprint 3 (tags on `main`), `v0.5` = Sprint 4 (built on `feature/sprint-4`, tag after the merge). `S5` = planned for Sprint 5. *Partial* = some criteria built, the rest planned (named in the story).
+**Status.** `v0.2` = built in Sprint 1, `v0.3` = Sprint 2, `v0.4` = Sprint 3 (tags on `main`), `v0.5` = Sprint 4 (tags on `main`). `S5` = planned for Sprint 5 (`v0.6`, built on `feature/sprint-5`, tag after the merge). *Partial* = some criteria built, the rest planned (named in the story).
 
 **Scope.** Core features only (C-01 to C-18). Optional features (OP-xx) get stories when they are picked for a sprint.
 
@@ -204,7 +204,7 @@ Code: `Complaint.verify()`, `console/forms.py`.
 
 - AC1: A reason is required (VR-04); Under review → Rejected (final).
 - AC2: The student's notification includes the reason.
-- AC3: The reason is chosen from Duplicate, Invalid, Out of scope, Other, with optional details, required for Other (FB-17). *(S4)*
+- AC3: The reason is chosen from Duplicate, Invalid, Out of scope, Other, with optional details, required for Other (FB-17). *(v0.5)*
 
 Code: `Complaint.reject()`.
 
@@ -303,4 +303,4 @@ Code: `complaints/admin.py`, `accounts/admin.py`.
 | Every core feature C-01 to C-18 has at least one story | Yes |
 | Every use case UC-01 to UC-23 has a story | Yes (UC-04 → US-06; UC-11 to UC-16 → US-14 to US-20) |
 | Every rule VR-01 to VR-16 appears in at least one AC | Yes |
-| Stories shown in Update 1 (`v0.3-sprint2` + A-01 shell) | US-01, US-02, US-05 to US-09, US-28; US-04 AC1. Updates 2–4 are set after the instructor's feedback |
+| Stories shown in Update 1 (`v0.3-sprint2` + A-01 shell) | US-01, US-02, US-05 to US-09, US-28; US-04 AC1. Three updates in total (`07`): Update 2 and Update 3 (the final one, Dec 2026, with Sprint 5) are set after the instructor's feedback |

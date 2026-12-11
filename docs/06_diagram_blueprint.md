@@ -36,7 +36,7 @@ Use case descriptions (required by the course) should be written first for UC-03
 
 ## 2. Class Diagram
 
-Classes and attributes from `05_data_dictionary.md` §3. Include the methods listed there; they map one-to-one to the action buttons.
+Classes and attributes from `05_data_dictionary.md` §3. Include the methods listed there; they map one-to-one to the action buttons. `User.suspended_at` (Sprint 5, CR-17) is set by `suspend()` and cleared by `reactivate()`; it is drawn in the ER diagram.
 
 | Relationship | Multiplicity |
 |---|---|

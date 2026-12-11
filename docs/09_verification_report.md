@@ -18,7 +18,7 @@ Purpose: confirm that requirements, workflow, screens, data dictionary, diagrams
 | V-10 | Mockups only show data and buttons allowed by the rules | Manual | Pass (after removing "View details" from S-02) |
 | V-11 | Every core feature traces to screens, rules, use cases and model elements | Traceability matrix (§3) | Pass |
 | V-12 | Workflow diagram, transitions table, state diagram and status list agree | Manual | Pass |
-| V-13 | Plan sprints cover every core feature | Manual | Pass (after adding C-18 to Sprint 4, and C-15 to Sprint 1 and C-10 to Sprint 3 in CR-09) |
+| V-13 | Plan sprints cover every core feature | Manual | Pass (C-18 added to Sprint 4, moved to Sprint 5 by CR-15; C-15 added to Sprint 1 and C-10 to Sprint 3 in CR-09) |
 
 ## 2. Issues Found and Fixed
 
@@ -111,6 +111,25 @@ Purpose: confirm that requirements, workflow, screens, data dictionary, diagrams
 | I-85 | `05` `ALLOWED_FROM` listed only the Sprint 3 actions; `Rating` is in `05` but not built yet | Low | `confirm`, `reopen`, `reassign` added; `Rating` built with migration `complaints/0003` | 05 |
 | I-86 | Reassign notifies the reporter and the new department's admins, so the complaint silently leaves the old department's queue (as Withdraw did before I-60) | Low | Kept in view | 07 |
 | I-87 | `08` still listed `v0.4-sprint3` as planned; `CHANGELOG.md` kept Sprint 3 under Unreleased after the tag; no rule for a tag outside `main` or for running old versions | Low | Version table, CHANGELOG section, tag and old-version rules | 07, 08, CHANGELOG.md, CLAUDE.md, CONTRIBUTING.md |
+| I-88 | `02` §4 and `04` SA-01 did not say which SA-01 figures follow the date filter; the default range, hotspot order and limit, the scorecard "Reopened" and the order of "Recently suspended users" were only in the mockup README or nowhere | Medium | SA-01 period rule table in `02` §4 (now vs in period, captions say which); `04` SA-01 written out | 02, 04, 07 |
+| I-89 | Mockup 07: Active students (9) linked to all students (10 rows with Arif); Average resolution time and Average rating linked to Reports itself | Medium | Active students opens `?role=student&state=active`; the other two are plain cards; logged as differences from mockup 07 | 04, 07, `mockups/final/README.md` |
+| I-90 | Mockup 07 "Across 4 departments" under Total open, though Housekeeping had no open complaint | Low | Counts departments with at least one open complaint | 02, 07 |
+| I-91 | Chart rules were only in the mockup figures: tallest column at 85 %, status order, category and department order | Low | Written in `02` §4 | 02, 07 |
+| I-92 | The trend charts depend on the viewing day: the mockups' week and month buckets come back only when "today" is Saturday 31 Oct | Low | Trends are compared with the mockups by their totals | 07, `mockups/final/README.md` |
+| I-93 | `04` sent Super Admin search results to A-02 and SA-02, while mockups 13 and 14 (Dept Admin only) use a Students tab | Medium | Super Admin tabs Complaints, Students, Users; Dept Admin Complaints, Students | 04, 07 |
+| I-94 | Mockups 13 and 14 show a rule ID in the subtitle, a Students tab without its search form and a plain "Active"; the "Search results" title was not in `04` | Low | No rule ID (I-78); each tab is the built page; title and sub in `04` | 04, 07, `mockups/final/README.md` |
+| I-95 | `05` §2 said `unifix.js` draws charts, against CR-15 (no JavaScript) | Low | Line corrected | 05 |
+| I-96 | `link-disabled` was described in `05` but used by no template; `04` still said search stays disabled | Low | Class retired; `04` top bar describes the search form | 04, 05 |
+| I-97 | The mockup chart classes `bar` and `col` have no component prefix (`05` §1) | Low | `chart-bar` and `chart-col` in the app; `mockup.css` unchanged; mapping in `05` §5 | 05, 07 |
+| I-98 | The chat assistant (FB-20) would be referenced as C-19 and CR-18 before either was defined, which V-01 flags; it overlaps OP-02 | Low | CR-18 defined as Proposed; `verify_docs.py` lists C-19 as a planned ID until `02` defines it in Sprint 6; OP-02 settled then | 07, 08, `verify_docs.py` |
+| I-99 | `08` listed CR-15 after CR-16 and kept CR-13, CR-14 and CR-16 "Accepted" though done; the tag lists in `07` and `08` stopped at `v0.5-sprint4` | Low | Order and statuses fixed; `v0.6-sprint5` added | 07, 08 |
+| I-100 | `CHANGELOG.md` kept Sprint 4 under Unreleased after `v0.5-sprint4` was tagged (I-87 rule) | Low | Moved under `[0.5-sprint4]` | CHANGELOG.md |
+| I-101 | V-13 still said C-18 was added to Sprint 4; §4 still listed keep-in-view rows that CR-17 closes | Low | Corrected | 09 |
+| I-102 | `11`: the status line said `v0.5` would be tagged after the merge; US-17 AC3 used "(S4)" instead of the version; the coverage note planned "Updates 2–4" | Low | Corrected: three updates in total | 11 |
+| I-103 | `01` had no Sprint 6, though `07` plans the chat assistant there | Low | Sprint 6 row (planned) | 01 |
+| I-104 | The mockups README says UF-0015 is "not shown anywhere", but the Sprint 5 seed adds UF-0015 | Low | README line updated at the Sprint 5 handover | `mockups/final/README.md` |
+| I-105 | `04` SA-01 did not read `ComplaintUpdate`, which the scorecard "Reopened" counts | Low | Added to its R line | 04 |
+| I-106 | R-01–R-36 Sprint 3 checklist: superseded by the test suite and the Sprint 5 browser check | Low | Not carried over; no separate list kept | 09 |
 
 ## 3. Traceability Matrix
 
@@ -129,15 +148,15 @@ Purpose: confirm that requirements, workflow, screens, data dictionary, diagrams
 | C-11 Notifications | S-05, A-06 | VR-01, VR-02 | UC-21 | `Notification` |
 | C-12 User records | A-04, A-05, SA-02, SA-03 | VR-11, VR-12 | UC-17, UC-18 | `User.suspend()`, `soft_delete()` |
 | C-13 Super Admin control | A-03, A-02 | VR-12 | UC-19 | `reassign()` |
-| C-14 Dashboards | S-01, A-01, SA-01 | VR-01, VR-02 | UC-20 | Aggregates over `Complaint`, `Rating` |
+| C-14 Dashboards | S-01, A-01, SA-01 | VR-01, VR-02 | UC-20 | Aggregates over `Complaint`, `Rating`, `ComplaintUpdate`, `User.suspended_at` (`console/reports.py`) |
 | C-15 Profile | S-06, A-07 | VR-16 | UC-22 | `User`, `gender`, `avatar_kind` |
 | C-16 Setup | Django admin | – | – | `Department`, `Category` |
 | C-17 Rating | S-01, S-04 | VR-10 | UC-09 | `rate()`, `Rating` |
-| C-18 Search | Top bar → S-03, A-02, A-04, SA-02 | VR-14 | UC-23 | Query filters (`icontains`) |
+| C-18 Search | Top bar → S-03, A-02, A-04, SA-02 | VR-14 | UC-23 | `complaints/search.py`, `visible_complaints()` (`icontains`) |
 
 ## 4. Remaining Open Items (decided later, not inconsistencies)
 
-- Keep-in-view items in `07_decision_log.md` (Super Admin fallback, soft delete, charts, search extension, header spacing and layout density, logic gaps from hands-on testing, supporter notifications, due date after reopen, admin file access, Super Admin acting on another department, reassign and the category, reassign and the old department, suspension date, top bar at 700–960 px, login protection).
+- Keep-in-view items in `07_decision_log.md` (Super Admin fallback, soft delete, charts, search extension, header spacing and layout density, logic gaps from hands-on testing, supporter notifications, due date after reopen, admin file access, Super Admin acting on another department, reassign and the category, reassign and the old department, login protection). The suspension date and the top bar at 700–960 px (FB-19) were closed by CR-17 in Sprint 5.
 - Mockups (CR-03) are done: every screen has a screenshot or a mockup, indexed in `mockups/final/README.md` (CR-15). The four first drafts (`mockups/s01`, `s02`, `a03`, `sa01`) are kept as superseded history. V-10 re-checked for every final mockup: only the buttons the rules allow for the shown status and role, and no gender on admin pages (VR-16).
 - Sprint dates depend on semester deadlines.
 - The submitted proposal (v2 PDF) predates these decisions and is superseded by this documentation set.

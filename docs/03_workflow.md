@@ -108,9 +108,9 @@ Every action runs one model method (see `05_data_dictionary.md`), which writes t
 | Reassign | `department=new`, `status=submitted` | `ComplaintUpdate(action=reassign, from_department, to_department, note)` | Reporter; new department's admins |
 | Add note | `updated_at=now` | `ComplaintUpdate(action=note, is_internal)` | Reporter (public notes only) |
 | Rate | – | `Rating` row | Dept Admins |
-| Suspend user | `User.account_state=suspended`, `is_active=False` | – | – |
-| Reactivate user | `User.account_state=active`, `is_active=True` (from `suspended` only; deleted accounts are final in the console) | – | – |
-| Delete user (soft) | `User.account_state=deleted`, `is_active=False` | – | – |
+| Suspend user | `User.account_state=suspended`, `is_active=False`, `suspended_at=now` (Sprint 5, SA-01) | – | – |
+| Reactivate user | `User.account_state=active`, `is_active=True`, `suspended_at=None` (from `suspended` only; deleted accounts are final in the console) | – | – |
+| Delete user (soft) | `User.account_state=deleted`, `is_active=False` (`suspended_at` is kept) | – | – |
 
 ## 5. Computed (Not Stored)
 

@@ -3,6 +3,10 @@
 Format: [Keep a Changelog](https://keepachangelog.com). Versions match Git tags. Reasons for changes are in `docs/08_iteration_log.md`.
 
 ## [Unreleased]
+### Changed
+- Docs, Sprint 5 doc-first (CR-17, FB-13, FB-19, FB-20): A-01 chart definitions and the SA-01 period rule ("now" vs "in period") in `02` §4; `User.suspended_at` (`03` §4, `05` §3, ER diagram); search rules, admin results tabs and the exact tracking ID jump on complaint lists in `04`; SA-01 written out; report functions (`console/reports.py`), search functions (`complaints/search.py`) and scopes (`accounts/permissions.py`) named in `05`; chart classes `chart-bar` and `chart-col`; seed UF-0015 (D4); FB-19 top bar; "Rated" history entry; favicon; `link-disabled` retired; decisions, ownership register (#1–#14), three-update plan, OP-10/OP-11 not picked and the chat assistant plan (C-19, CR-18, Sprint 6) in `07`; FB-20, CR-17, CR-18 and version rows in `08`; I-88 to I-106 in `09` (R-01–R-36 superseded); TC-99 to TC-112 planned in `10`; `11` status line, US-17 and three updates; Sprint 6 row in `01`; `verify_docs.py` lists planned IDs separately.
+
+## [0.5-sprint4] - 2026-11
 ### Added
 - Sprint 4: `Complaint.reject_reason` (Duplicate, Invalid, Out of scope, Other) and `Rating` (migration `complaints/0003`). New methods `confirm()`, `reopen()` (7-day window, reason), `rate()` (once, 1–5, reporter, Closed) and `reassign()` (Super Admin, Submitted/Under review, category kept); `reject(actor, reason, details)`; `reopen_deadline`, `student_actions()`; notifications for Confirm, Reopen, Reassign and Rate (C-09, C-13, C-17, FB-17).
 - S-01 "Needs your action" with Confirm fix, Reopen and Rate; S-04 Confirm fix, Reopen form with the deadline, a disabled Reopen with "Reopen window ended <date>" after 7 days (D4), Rate form and "Your rating".

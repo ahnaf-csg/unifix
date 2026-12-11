@@ -64,6 +64,10 @@ Rules:
 | C-12 A-04, A-05 scope (VR-02); SA-02, SA-03 (VR-12, VR-13, D3) | TC-93 to TC-96 |
 | VR-11 account states, self-protection, sign-out on the next request (also from the console) | TC-07, TC-97 |
 | Seed: Sprint 4 additions, `TIMELINE_OFFSET_DAYS`, real confirm/reopen | TC-49, TC-98 |
+| `User.suspended_at`; seed UF-0015 (D4) and Arif on a second run (Sprint 5) | TC-99, TC-100 |
+| C-14 A-01 charts and SA-01 report functions, period rule (Sprint 5) | TC-101 to TC-105, TC-109, TC-110 |
+| C-18 search, VR-14, exact tracking ID, admin tabs (Sprint 5) | TC-106 to TC-108, TC-111 |
+| A-03 Rated history entry (Sprint 5) | TC-112 |
 
 ## 3. Test Cases
 
@@ -184,6 +188,20 @@ Existing tests whose expected values changed (CR-16): TC-49 (accepts the rating'
 | TC-96 | `complaints/tests.py` | SA-03 create with a non-NSU, taken email, no department, mismatched and common passwords; valid; Super admin with a department; edit an admin, own account, a student | Errors (VR-13, D3); admin with the temporary password; no department; saved, password unchanged; role stays super_admin; student ID saved, role stays student |
 | TC-97 | `accounts/tests.py` | State rules, deleted final, `can_manage_account()`; console Suspend while the student is signed in, then their next request to S-01, `/profile/`, `/notifications/`; Dept Admin POST, GET, unknown action, own account, delete then reactivate | Refusals; redirect to login with "Account inactive" each time, Reactivate restores; 403, 405, 404, 403; "Only suspended accounts can be reactivated." |
 | TC-98 | `complaints/tests.py` | Fresh seed and a second run | UF-0003 verified Medium due today + 2 by the Facilities admin; UF-0013 rated 4; Arif suspended and refused at login; UF-0012 Under review by the IT admin; confirm/reopen/reject through the methods; Rafiq's only unread is "UF-0003 is now Verified"; overdue UF-0007, 0002, 0011, 0014; UF-0004 due today; UF-0001 reopen by today + 2; second run adds nothing |
+| TC-99 | `accounts/tests.py` | `suspend()`, `reactivate()`, `soft_delete()` and `suspended_at` (Sprint 5, CR-17) | Suspend sets it to now; Reactivate clears it; Delete keeps it |
+| TC-100 | `complaints/tests.py` | Fresh seed and a second run (Sprint 5) | UF-0015 Resolved, Housekeeping, resolved 14 days ago, Reopen disabled with "Reopen window ended <date>" and Confirm fix enabled (D4); Arif suspended with a `suspended_at`; a second run adds nothing and keeps Arif's `suspended_at`; every other demo account active with no `suspended_at` |
+| TC-101 | `console/tests.py` | A-01 chart functions: `status_counts()`, `category_counts()`, `weekly_trend()`, `with_percent()` | Nine statuses in workflow order with zeros; categories with complaints only, most first then by name; 8 Monday-start weeks, current one last, older complaints left out; bars 100 % for the largest, columns 85 %, all 0 when empty |
+| TC-102 | `console/tests.py` | SA-01 `default_period()` and `summary_cards()` with complaints inside and outside the period | First day of the month five months back to today; Total open, Overdue and Active students ignore the period; average resolution time, its count and the average rating use it (a reopened complaint keeps its `resolved_at`); "across n departments" counts departments with an open complaint |
+| TC-103 | `console/tests.py` | `department_scorecard()`, `department_counts()`, `resolution_by_department()`, `monthly_trend()` | Scorecard by name with now and in-period columns, "Reopened" = reopen actions in the period, None where there is nothing; charts in By department order; one month per calendar month of the period with submitted and resolved |
+| TC-104 | `console/tests.py` | `hotspots()` and `suspended_users()` | Groups by building and room ignoring case and spaces, a blank room on its own; most complaints then most recent; top 5; top category ties to the most recent; currently suspended students and admins, latest first, unknown dates last, top 5 |
+| TC-105 | `console/tests.py` | Fresh seed through the report functions | The figures of mockups 01, 02 and 07, with the UF-0015 differences listed in the mockups README |
+| TC-106 | `complaints/tests.py` | `visible_complaints()`, `search_complaints()`, `search_people()`, `find_complaint()` for each role (VR-14) | A student's scope is exactly `own_and_supported()`; Dept Admin own department; Super Admin all; matches on the documented fields only; exact tracking ID in any case, `None` outside the scope |
+| TC-107 | `complaints/tests.py` | S-03 `?q=` with an own, a supported, another student's tracking ID (also lower case) | Redirect to S-04 (full or limited view); another student's ID: no redirect, "No complaints match" |
+| TC-108 | `complaints/tests.py` | A-02 `?q=` exact tracking ID as Dept Admin (own and other department) and Super Admin; A-04 and SA-02 with an exact student ID | Redirect to A-03 for own department and for the Super Admin; other department: no redirect, no rows; A-04 and SA-02 never redirect |
+| TC-109 | `complaints/tests.py` | A-01 charts as Facilities admin and Super Admin | Three chart cards with the seed numbers; Dept Admin counts own department only (VR-02); no "Sprint 5" text |
+| TC-110 | `complaints/tests.py` | SA-01 as Super Admin, Dept Admin, student; with a valid, a reversed, a future and a 25-month range | 200, 403, 403; captions "now" / "in period"; card links (Total open, Overdue, Active students `?role=student&state=active`), no link on the two averages; refused ranges show an error and the default range |
+| TC-111 | `complaints/tests.py` | Top bar and search tabs per role | Search form posts `q` to S-03 or A-02 and shows the current `q`; Dept Admin tabs Complaints (n) and Students (n), Super Admin also Users (n), counts as on each page; no tabs without `q`; Reports sidebar link enabled; no "Sprint 5" or `link-disabled` left; favicon linked |
+| TC-112 | `complaints/tests.py` | A-03 history of a rated complaint | Last entry "Rated 4 ★" by the reporter, with the comment |
 
 ## 4. Manual Checklist (each sprint)
 
@@ -238,4 +256,4 @@ From Sprint 4 (fresh database, `seed_demo`):
 | 2 | VR-01 (limited view, role/department actor names, 404 for others, private files), VR-07 (type, content match, 15 MB, 5 files), VR-08, VR-09 (own, twice, not open), duplicate rule and two-step S-02 (`03` §6), C-04 routing, `submit()` history and notifications, `can_view_complaint()`, S-01 and S-03 lists and filters, Sprint 2 seed data. Test cases TC-36 onwards are added here with the code. |
 | 3 | VR-02, VR-03, VR-04 (reject reason, resolve note), VR-05, VR-16; workflow methods and their history and notifications (`03` §4), `allowed_actions(user)`, A-02 filters and search, A-03 action bar, console files, notifications list and bell, S-04 Withdraw, seed on the real methods. Test cases TC-62 onwards are added here with the code. |
 | 4 | VR-04 (reopen reason), VR-06, VR-10, VR-12, VR-13 (SA-03), VR-14 (A-04/A-05 scope). Done: TC-83 to TC-98 |
-| 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts |
+| 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts, `suspended_at`, seed UF-0015 (D4), A-03 Rated entry. Planned: TC-99 to TC-112 (CR-17) |
