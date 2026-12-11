@@ -760,3 +760,30 @@ class ExplainTests(AssistantTestCase):
             html = self.html(chip="explain", value="fix_time")
             self.assertEqual(f'href="{reports}"' in html, has_link)
             self.assertIn("There is no fixed time for every complaint.", text_of(html))
+
+
+class OtherRoleTests(AssistantTestCase):
+    """I-116: a request that fits none of the role's intents is refused, not read as the closest one."""
+
+    def test_tc136_other_role_action_is_refused_without_an_opener(self):
+        self.login(STUDENT)
+        self.assertIn('{"intent": "none", "fields": {}}', llm.system_prompt(self.user.role, {}))
+        html = self.say("verify UF-0006", {"intent": "none", "fields": {}}, raw=True)
+        reply = text_of(html)
+        self.assertIn("That isn't something you can do here. Pick one:", reply)
+        self.assertIn("[New complaint|new_complaint=]", reply)  # the student's chips
+        self.assertNotIn("chat-card", html)
+        self.assertNotIn("confirm the fix", reply)
+        self.assertNotIn("Good, let", reply)
+        # Nothing names another role's action: the normal chips fallback.
+        reply = self.say("my cat is hungry", {"intent": "none", "fields": {}})
+        self.assertIn("I didn't catch that. Pick one:", reply)
+        self.assertNotIn("isn't something you can do", reply)
+        # A refused field gets no opener either: confirm on a Submitted complaint.
+        reply = self.say("close UF-0006", {"intent": "confirm", "fields": {"tracking_id": "UF-0006"}})
+        self.assertIn("UF-0006: Not available: complaint is Submitted", reply)
+        self.assertNotIn("Good, let's confirm the fix.", reply)
+        # An admin asking for a student action is refused the same way.
+        self.login(IT_ADMIN)
+        reply = self.say("rate UF-0004 five stars", {"intent": "none", "fields": {}})
+        self.assertIn("That isn't something you can do here.", reply)

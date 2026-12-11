@@ -551,8 +551,7 @@ def message_turn(request, state, text, reply):
         parsed = llm.parse_message(user.role, text, {"intent": state["intent"]})
     if parsed is None:
         if tracking_id:
-            start(state, default_read_intent(user), reply)
-            fill_given(user, state, {"tracking_id": tracking_id}, reply)
+            start_typed(user, state, default_read_intent(user), {"tracking_id": tracking_id}, reply)
             advance(request, state, reply)
         else:
             fallback(user, reply)
@@ -562,18 +561,17 @@ def message_turn(request, state, text, reply):
     if intent in CHIP_ONLY:
         fallback(user, reply)
         return
-    if intent not in ROLE_INTENTS[user.role]:
-        if intent in ALL_INTENTS:
+    if intent not in ROLE_INTENTS[user.role]:  # "none", unknown or another role's (I-116)
+        if intent in ALL_INTENTS or other_role_intent(user, text):
             reply.say("That isn't something you can do here. Pick one:")
             reply.chips = role_chips(user)
         else:
             fallback(user, reply)
         return
-    start(state, intent, reply)
     given = dict(parsed["fields"])
     if tracking_id:
         given["tracking_id"] = tracking_id  # the ID as typed wins over the model's copy
-    fill_given(user, state, given, reply)
+    start_typed(user, state, intent, given, reply)
     advance(request, state, reply)
 
 
@@ -647,13 +645,34 @@ def start(state, intent, reply=None):
 
 def fill_given(user, state, given, reply):
     """Fields from the language model or a chip: each one checked; a bad one is dropped
-    with a note, and asked for later like any missing field."""
+    with a note, and asked for later like any missing field. True when all passed."""
+    passed = True
     for field in INTENT_FIELDS.get(state["intent"], ()):
         if field in given:
             try:
                 fill(user, state, field, given[field])
             except FieldError as error:
                 reply.say(error.message)
+                passed = False
+    return passed
+
+
+def start_typed(user, state, intent, given, reply):
+    """A typed request: its opener only once the intent and the fields given with it
+    have passed the checks, so a refused request gets none (docs/05 §8, I-116)."""
+    start(state, intent)
+    if fill_given(user, state, given, reply) and intent in OPENERS:
+        reply.say(OPENERS[intent])
+
+
+def other_role_intent(user, text):
+    """Another role's intent named in the typed text by its chip or button label
+    (whole words, ignoring case), or "" (docs/05 §8, I-116)."""
+    typed = text.casefold()
+    for intent in sorted(ALL_INTENTS - set(ROLE_INTENTS[user.role]) - CHIP_ONLY):
+        if re.search(rf"\b{re.escape(chip_label(intent).casefold())}\b", typed):
+            return intent
+    return ""
 
 
 def advance(request, state, reply):
