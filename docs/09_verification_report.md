@@ -138,6 +138,7 @@ Purpose: confirm that requirements, workflow, screens, data dictionary, diagrams
 | I-112 | `07` said the report has 14 items and Update 3 shows Sprint 5; `11` covered C-01 to C-18 only; CLAUDE.md forbade heavy AI features without an OP item | Low | 16 items; Update 3 shows `v1.0`; C-19 covered; CLAUDE.md line for C-19 (CR-18) | 07, 11, CLAUDE.md |
 | I-113 | Sprint 5 leftovers after the `v0.6-sprint5` tag: `08` still had the version planned and CR-17 Accepted; the `07` tag row stopped at `v0.5-sprint4`; `11` status line and US-22 labels said S4/S5; CHANGELOG kept Sprint 5 under Unreleased | Low | Corrected; CHANGELOG `[0.6-sprint5]` | 07, 08, 11, CHANGELOG.md |
 | I-114 | Typed chat messages go to an outside service, which `02` did not mention | Low | NFR-03 line and a note under the message box | 02, 04, 07 |
+| I-115 | Found in the Sprint 6 handover: with no language model, Suspend and Reactivate could only be reached by typing, so chips alone did not cover every Super Admin card | Low | `student_record` and a single `find_user` match offer Suspend or Reactivate as a chip when `account_check()` allows it (TC-131) | 04, 05 |
 
 ## 3. Traceability Matrix
 

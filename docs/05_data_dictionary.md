@@ -74,7 +74,8 @@ assistant/              C-19 chat assistant (Sprint 6, CR-18; `03` §8, `05` §8
                         only, signed-in only, JSON in and out), `intents.py` (role intents and chips,
                         session state, slot filling, field checks, read answers and cards:
                         `ROLE_INTENTS`, `role_chips(user)`, `handle(request, payload)`,
-                        `action_check(user, complaint, intent)`, `EXPLAIN_TOPICS`, `OPENERS`), `llm.py`
+                        `action_check(user, complaint, intent)`, `account_chips(user, person, reply)`,
+                        `EXPLAIN_TOPICS`, `OPENERS`), `llm.py`
                         (`parse_message(role, text, state)` → dict or `None`; `parse_field(field,
                         choices, text)` → one choice label or `None`; `menu_lists()`; `llm_enabled()`),
                         `tests.py`
@@ -417,10 +418,10 @@ The reply is `{"html": "<rendered reply>"}` (`assistant/reply.html`, with `assis
 | `start_work` | Admins | Card | `tracking_id`, (`note`) | `StartWorkForm` → `console:complaint_action` |
 | `resolve` | Admins | Card | `tracking_id`, `note` (proof photo on the card) | `ResolveForm` → `console:complaint_action` |
 | `note` | Admins | Card | `tracking_id`, `note`, `visibility` | `can_add_note()`, `NoteForm` → `console:complaint_action` |
-| `student_record` | Admins | Link | `person` | `student_scope()`, `search_people()` → A-05 |
+| `student_record` | Admins | Link | `person` | `student_scope()`, `search_people()` → A-05; for the Super Admin, Suspend or Reactivate as a chip when `account_check()` allows it (the A-05 buttons) |
 | `reassign` | Super Admin | Card | `tracking_id`, `department`, `reason` | `ALLOWED_FROM`, `ReassignForm` → `console:complaint_action` |
 | `report` | Super Admin | Read | `report`, (`from`, `to`) | `console/reports.py`, `default_period()`, `ReportPeriodForm` → SA-01 with the same period |
-| `find_user` | Super Admin | Read | `q`, (`role`, `state`, `department`) | `user_rows()` → SA-02 with the same parameters |
+| `find_user` | Super Admin | Read | `q`, (`role`, `state`, `department`) | `user_rows()` → SA-02 with the same parameters; one match: Suspend or Reactivate as a chip, as for `student_record` |
 | `suspend`, `reactivate` | Super Admin | Card | `person` | `can_manage_account()`, `account_state` → `console:user_state` |
 | `create_user` | Super Admin | Link | – | `console:user_create` |
 | `edit_user` | Super Admin | Link | `person` | `console:user_edit` |
