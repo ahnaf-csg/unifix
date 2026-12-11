@@ -74,8 +74,10 @@ assistant/              C-19 chat assistant (Sprint 6, CR-18; `03` §8, `05` §8
                         only, signed-in only, JSON in and out), `intents.py` (role intents and chips,
                         session state, slot filling, field checks, read answers and cards:
                         `ROLE_INTENTS`, `role_chips(user)`, `handle(request, payload)`,
-                        `action_check(user, complaint, intent)`), `llm.py` (`parse_message(role, text,
-                        state)` → dict or `None`; `menu_lists()`; `llm_enabled()`), `tests.py`
+                        `action_check(user, complaint, intent)`, `EXPLAIN_TOPICS`, `OPENERS`), `llm.py`
+                        (`parse_message(role, text, state)` → dict or `None`; `parse_field(field,
+                        choices, text)` → one choice label or `None`; `menu_lists()`; `llm_enabled()`),
+                        `tests.py`
 templates/              base.html, 403.html, 404.html, partials/, accounts/, student/, console/, notifications/,
                         assistant/ (Sprint 6: reply.html, one answer; card.html, one confirm card)
 templates/partials/     topbar.html, sidebar.html, messages.html, status_badge.html, avatar.html;
@@ -390,6 +392,10 @@ The reply is `{"html": "<rendered reply>"}` (`assistant/reply.html`, with `assis
 
 **What the language model sees** (`parse_message(role, text, state)`): the role's intents and their fields, the menu lists from `menu_lists()` (active category names, building choices, priorities, reject reasons, departments, report names, today's Dhaka date), the typed text, and `state` as `{"intent": …}` only. Never complaint descriptions, people's names from the database, other records or passwords (NFR-03). It returns `{"intent": …, "fields": {…}}`; anything else is `None` (chips fallback).
 
+**One waiting choice** (`parse_field(field, choices, text)`): when the assistant has asked for a choice field and the typed answer matches no choice exactly (label or value, ignoring case), the model is called once with only that field's name, its allowed choice labels and the typed text, and returns `{"value": "<one of the labels>"}` (or `""`). The value is matched against the choices again and checked with the page's form; anything else asks again with the choices as chips. Never a guess, and with the model off nothing changes.
+
+**Openers** (`OPENERS`): a reply or question may start with one short fixed line for its intent, e.g. "Got it, let's report that." or "Which room? You can skip this."; the same words every time, never written by the model.
+
 **Intents** (`ROLE_INTENTS`). Field names are the forms' names (`05` §2). "Card" = confirm card posting to the existing URL; "Read" = answer from the pages' functions; "Link" = a link to the page.
 
 | Intent | Roles | Kind | Fields (optional in brackets) | Reuses → target |
@@ -420,8 +426,11 @@ The reply is `{"html": "<rendered reply>"}` (`assistant/reply.html`, with `assis
 | `edit_user` | Super Admin | Link | `person` | `console:user_edit` |
 | `notifications` | All | Read (+ card) | – | `with_links()` → S-05/A-06; **Mark all as read** card → `notifications:mark_all_read` when something is unread |
 | `profile` | All | Link | – | `accounts:profile` |
-| `help` | All | Read | – | the role's intents ("What can I ask?") |
+| `help` | All | Read | – | the role's intents ("What can I ask?"), with an **Explain a rule** chip |
+| `explain` | All | Read | `topic` | `EXPLAIN_TOPICS`: fixed text worded from `02` and `03`, never by the model, with a link to the page |
 
 "Admins" = Dept Admin (own department, VR-02) and Super Admin (all departments). `person` is what the user typed (name, student ID or email), matched with `search_people()` inside the user's scope; several matches are offered as chips (at most 5), none gives "I can't find that person". Report names (`report`): `overview` (the five SA-01 cards), `scorecard`, `hotspots`, `suspended`, `by_department`, `monthly`, `resolution`.
+
+Explain topics (`topic`, `EXPLAIN_TOPICS`; the model may only pick one of these names): `reopen_window` (7 days after Resolved, VR-06, D4), `who_sees` (who can see my complaint, VR-01, VR-02), `me_too` (what Me too does, VR-09), `overdue` (`03` §5), `statuses` (the statuses in order, `03` §1), `fix_time` (how long a fix takes: the due date set on Verify, VR-05; the SA-01 link for the Super Admin only), `admin_roles` (what each admin role can do, `02` §2), `chat_limits` (what the chat can and can't do, `03` §8 item 7). Unknown topic: the topics as chips.
 
 `action_check(user, complaint, intent)` returns "" when the action is available now, otherwise the page's hint. It only calls the existing methods and constants (`allowed_actions()`, `student_actions()`, `can_add_note()`, `ALLOWED_FROM`, `can_manage_account()`, the S-02 labels) and restates no rule; the existing views stay the final check.

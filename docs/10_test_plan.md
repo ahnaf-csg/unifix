@@ -69,7 +69,7 @@ Rules:
 | C-18 search, VR-14, exact tracking ID, admin tabs (Sprint 5) | TC-106 to TC-108, TC-111 |
 | A-03 Rated history entry (Sprint 5) | TC-112 |
 | FB-21 top bar columns, empty Students and Users tabs (Sprint 5) | TC-113 |
-| C-19 chat assistant: endpoint, panel, chips, read answers, language model and fallback, field checks, cards, ✓ Done (Sprint 6) | TC-114 to TC-133 (planned) |
+| C-19 chat assistant: endpoint, panel, chips, read answers, language model and fallback, field checks, cards, ✓ Done (Sprint 6) | TC-114 to TC-135 |
 
 ## 3. Test Cases
 
@@ -206,7 +206,7 @@ Existing tests whose expected values changed (CR-16): TC-49 (accepts the rating'
 | TC-112 | `complaints/tests.py` | A-03 history of a rated complaint | Last entry "Rated 4 ★" by the reporter, with the comment |
 | TC-113 | `complaints/tests.py` | Top bar as the Facilities admin; search "chair" on A-04 and (Super Admin) SA-02; login page (FB-21) | Search form `topbar-left` before the `brand` and `topbar-right`; no `topbar-middle`, `topbar-tools` or `topbar-center`; Students (0) tab says "No students match “chair”. Student search looks at name, student ID and email." and SA-02 the Users text; no explanation without a search; login shows the brand only |
 
-### Sprint 6 (planned, CR-18)
+### Sprint 6 (CR-18)
 
 Every chat test runs without the network: a base class sets `LLM_API_KEY` empty and makes `requests.post` fail the test if it is called; tests of the language model patch `parse_message()` or `requests.post` with fixed JSON.
 
@@ -232,6 +232,8 @@ Every chat test runs without the network: a base class sets `LLM_API_KEY` empty 
 | TC-131 | `assistant/tests.py` | Super Admin cards reassign, suspend, reactivate; own account; a Dept Admin asking to reassign | `ReassignForm` and `console:user_state`; refused; refused; no delete card anywhere |
 | TC-132 | `assistant/tests.py` | Posting each card's form to its URL | The same history rows, rating or account change as the page buttons |
 | TC-133 | `assistant/tests.py` | ✓ Done after a card post; after a failed post; logout | Shown once, then gone; not shown; session keys gone |
+| TC-134 | `assistant/tests.py` | A waiting choice typed loosely, model on (patched) and off | One `parse_field()` call with only the field and its choices; a valid answer fills the field, an invalid or empty one asks again with chips; with the model off no call |
+| TC-135 | `assistant/tests.py` | explain: a topic picked (chip or model), an unknown topic, fix_time per role | The fixed text and link; the topics as chips; the SA-01 link for the Super Admin only |
 
 ## 4. Manual Checklist (each sprint)
 
@@ -297,4 +299,4 @@ From Sprint 5 (fresh database, `seed_demo` run twice: the second run reports 0 n
 | 3 | VR-02, VR-03, VR-04 (reject reason, resolve note), VR-05, VR-16; workflow methods and their history and notifications (`03` §4), `allowed_actions(user)`, A-02 filters and search, A-03 action bar, console files, notifications list and bell, S-04 Withdraw, seed on the real methods. Test cases TC-62 onwards are added here with the code. |
 | 4 | VR-04 (reopen reason), VR-06, VR-10, VR-12, VR-13 (SA-03), VR-14 (A-04/A-05 scope). Done: TC-83 to TC-98 |
 | 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts, `suspended_at`, seed UF-0015 (D4), A-03 Rated entry: TC-99 to TC-113 (CR-17; TC-113 from FB-21), written in Sprint 5 |
-| 6 | C-19 chat assistant through the existing rules (VR-01 to VR-14), NFR-03 (what the language model sees): TC-114 to TC-133 (CR-18), written in Sprint 6 |
+| 6 | C-19 chat assistant through the existing rules (VR-01 to VR-14), NFR-03 (what the language model sees): TC-114 to TC-135 (CR-18), written in Sprint 6 |
