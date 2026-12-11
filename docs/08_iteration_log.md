@@ -129,6 +129,15 @@ Built / changed: `Complaint.reject_reason`, `Rating` (migration `complaints/0003
 Carried over to next iteration: Sprint 5 (`01`): A-01 charts, SA-01 reports, top-bar search (C-18), polish pass (FB-13, FB-19). Keep in view: notify the old department on reassign (I-86), suspension date for SA-01, login protection (FB-16), OP-11
 Retrospective: (placeholder, written after the sprint review)
 
+### Iteration 5 (v0.6-sprint5): Dec 2026
+Goal: complete the core features: A-01 charts and SA-01 reports (C-14), top-bar search (C-18), polish pass.
+Feedback received: FB-13 (layout density) and FB-19 (top bar wrapping) handled in the polish pass; FB-20 (chat assistant) planned for Sprint 6 (CR-18).
+Change requests: CR-17 (doc-first commit before coding; the resolution-time rule and `search_tabs()` were added to `02` and `05` during the build)
+Foundation touched (03/05)? yes, 03 §4 and 05 §2, §3, §5, §7 → ER diagram (`User.suspended_at`) updated
+Built / changed: `User.suspended_at` (migration `accounts/0003`); `console/reports.py` (A-01 and SA-01 figures as plain functions); `complaints/search.py` and the scopes in `accounts/permissions.py`; A-01 charts; SA-01 Reports with the "now / in period" rule and date filter; top-bar search with the exact tracking ID jump (S-03, A-02) and the admin results tabs; seed UF-0015 (D4) and Arif's suspension kept on reruns; A-03 "Rated" entry; FB-19 top bar; FB-13 spacing; favicon; sprint labels removed. Tests TC-99 to TC-112 (116 in total); TC-59 updated
+Carried over to next iteration: Sprint 6 (`01`): chat assistant (planned C-19, CR-18), reusing `console/reports.py` and `complaints/search.py`. Keep in view: notify the old department on reassign (I-86), login protection (FB-16), OP-11
+Retrospective: (placeholder, written after the sprint review)
+
 ## 7. Suggested GitHub Practice
 
 - One GitHub Issue per CR, titled `CR-xx: …`, labelled `feedback`, `foundation` (if 03/05 change) and the sprint.

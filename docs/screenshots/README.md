@@ -1,6 +1,8 @@
-# UniFix Screenshots (Sprints 3 and 4)
+# UniFix Screenshots (Sprints 3 to 5)
 
 Evidence of the current interface, taken from the local development server with fresh `seed_demo` data (headless Chrome, 1366 px wide; phone shots at 375 px, 2x). Branch `feature/sprint-3`, October 2026. **Sprint 4** (branch `feature/sprint-4`, November 2026): the shots marked *(Sprint 4)* were taken after a database reset (`db.sqlite3` and `media/` deleted, `migrate`, `seed_demo`), with the same headless Chrome sizes; the S-01 and A-01 shots were retaken. The A-03 shots `admin/11` to `17` and `20` were retaken in Sprint 4 too, in the same states, so they show the "View student record" link to A-05 and the Sprint 4 seed dates (`TIMELINE_OFFSET_DAYS`, `docs/05` §7). Since Sprint 3 every page has the NSU Navy top bar and sidebar (CR-14), so the Sprint 2 shots were retaken; only the Django admin shots (`admin/04` to `admin/07`) are from Sprint 2, because the Django admin is unchanged.
+
+**Sprint 5** (branch `feature/sprint-5`, December 2026): after a database reset and `seed_demo` (run twice; the second run adds nothing), same headless Chrome sizes. A-01 (charts) and S-01 at phone width (FB-13 spacing) were retaken; SA-01, the search results tabs, the top bar at 900 px (FB-19), the A-03 Rated entry and UF-0015 are new. Marked *(Sprint 5)*.
 
 Demo accounts: see the README ("Demo accounts").
 
@@ -28,7 +30,7 @@ Demo accounts: see the README ("Demo accounts").
 | `student/09-detail-reporter-full-view.png` | S-04 full view for the reporter: evidence, proof of fix (C-07), timeline by department |
 | `student/10-detail-supporter-limited-view.png` | S-04 limited view for a supporter: no description, files or names (VR-01) |
 | `student/11-profile.png` | S-06 Profile with own avatar and the optional gender field (CR-13, VR-16) |
-| `student/12-phone-home.png` | S-01 at phone width (NFR-05) *(Sprint 4: retaken)* |
+| `student/12-phone-home.png` | S-01 at phone width (NFR-05): stat cards two per row (FB-13) *(Sprint 5: retaken)* |
 | `student/13-phone-duplicate-match.png` | S-02 duplicate check at phone width |
 | `student/14-notifications.png` | S-05 Notifications: unread highlighted, Mark all as read, bell count (C-11) |
 | `student/15-detail-withdraw-confirm.png` | S-04 Withdraw confirmation on a Submitted complaint (C-10) |
@@ -38,14 +40,16 @@ Demo accounts: see the README ("Demo accounts").
 | `student/19-phone-detail-resolved-confirm-reopen.png` | The same at phone width *(Sprint 4)* |
 | `student/20-detail-closed-rate.png` | S-04 Closed (UF-0005): Rate form, 1–5 stars and a comment (C-17, VR-10) *(Sprint 4)* |
 | `student/21-detail-rated.png` | S-04 Closed and rated (UF-0013, Zubair Ahmed): "Your rating 4 ★", no buttons *(Sprint 4)* |
+| `student/22-search-my-complaints.png` | S-03 searched for "bin" (Sakib Hossain), the top bar shows the same `q` (C-18) *(Sprint 5)* |
+| `student/23-home-reopen-window-ended.png` | S-01 for Sakib Hossain: UF-0015 with Confirm fix and a disabled Reopen, "Reopen window ended <date>" (D4); bell 4 *(Sprint 5)* |
 
 ## Admin (A-01 to A-03, A-06, Django admin)
 
 | File | Shows |
 |---|---|
-| `admin/01-dept-admin-dashboard.png` | A-01 Dept Admin (Facilities Management): cards 0 / 1 / 2 / 0 / 4.0, Overdue, Due in next 3 days, Most supported (C-14) *(Sprint 4: retaken)* |
+| `admin/01-dept-admin-dashboard.png` | A-01 Dept Admin (Facilities Management): cards 0 / 1 / 2 / 0 / 4.0, Overdue, Due in next 3 days, Most supported, charts By status, By category, Weekly trend (C-14) *(Sprint 5: retaken)* |
 | `admin/02-dept-admin-student-page-403.png` | A Dept Admin opening a student page gets the friendly 403 |
-| `admin/03-super-admin-dashboard.png` | A-01 Super Admin, all departments: 2 / 2 / 4 / 1 / 4.0, rows with their department *(Sprint 4: retaken)* |
+| `admin/03-super-admin-dashboard.png` | A-01 Super Admin, all departments: 2 / 2 / 4 / 1 / 4.0, rows with their department, the three charts (Resolved 2 with UF-0015) *(Sprint 5: retaken)* |
 | `admin/04-django-admin-home.png` | `/django-admin/` home (C-16) *(Sprint 2)* |
 | `admin/05-django-admin-complaints.png` | Seeded complaints, read-only list *(Sprint 2)* |
 | `admin/06-django-admin-complaint-readonly.png` | One complaint with its files, history and supporters, view only *(Sprint 2)* |
@@ -63,7 +67,7 @@ Demo accounts: see the README ("Demo accounts").
 | `admin/18-notifications.png` | A-06 Notifications for the Facilities admin |
 | `admin/19-phone-queue.png` | A-02 at phone width: the table scrolls inside its card |
 | `admin/20-phone-detail-actions.png` | A-03 at phone width with the Mark resolved form open (UF-0002) *(Sprint 4: retaken)* |
-| `admin/22-phone-dept-admin-dashboard.png` | A-01 (Facilities) at phone width: tables scroll inside their cards *(Sprint 4)* |
+| `admin/22-phone-dept-admin-dashboard.png` | A-01 (Facilities) at phone width: tables scroll inside their cards, charts fit the screen *(Sprint 5: retaken)* |
 | `admin/23-queue-resolved-this-week.png` | A-02 opened from the "Resolved this week" card: `?status=all&resolved=week`, one row as the card says (CR-16) *(Sprint 4)* |
 | `admin/24-detail-reject-reason-open.png` | A-03 Under review (UF-0012, IT admin): Reject with the reason dropdown and optional details (FB-17) *(Sprint 4)* |
 | `admin/25-detail-super-admin-reassign.png` | A-03 Submitted (UF-0010, Security) as the Super Admin: Reassign card open with IT Services and a reason (C-13, VR-12); reporter card links to A-05 *(Sprint 4)* |
@@ -74,6 +78,13 @@ Demo accounts: see the README ("Demo accounts").
 | `admin/30-phone-users.png` | SA-02 at phone width *(Sprint 4)* |
 | `admin/31-add-admin.png` | SA-03 Add admin with the temporary password fields (D3, VR-13) *(Sprint 4)* |
 | `admin/32-edit-admin.png` | SA-03 Edit Nusrat Karim (Dept admin) with Suspend and Delete *(Sprint 4)* |
+| `admin/33-reports.png` | SA-01 Reports, last 6 months: cards with "now" / "in period" captions, scorecard, hotspots, recently suspended users, three charts (C-14) *(Sprint 5)* |
+| `admin/34-phone-reports.png` | SA-01 at phone width *(Sprint 5)* |
+| `admin/35-search-complaints-tab.png` | Top-bar search "Rafiq" as the Facilities admin: Complaints (2) tab on A-02 (C-18, VR-14) *(Sprint 5)* |
+| `admin/36-search-students-tab.png` | The same search, Students (1) tab on A-04 *(Sprint 5)* |
+| `admin/37-search-users-tab.png` | Super Admin search "admin": Complaints, Students and Users tabs, Users (5) on SA-02 *(Sprint 5)* |
+| `admin/38-detail-rated-history.png` | A-03 UF-0013: the history ends with "Rated 4 ★" by Zubair Ahmed and his comment *(Sprint 5)* |
+| `admin/39-top-bar-900.png` | The top bar at 900 px on one row: search and bell as icons (FB-19) *(Sprint 5)* |
 
 ## Final mockups (CR-15)
 

@@ -136,7 +136,7 @@ Rules:
 | TC-56 | `complaints/tests.py` | Reporter opens S-04 with a public and an internal note | Description, file link and public note shown; internal note hidden; admin shown as "IT Services"; no person's name |
 | TC-57 | `complaints/tests.py` | Supporter, stranger and Dept Admin open S-04 | Limited view (no description, files or reporter name; "Reporter" label); 404; 403 |
 | TC-58 | `complaints/tests.py` | Open a file as reporter, supporter, stranger, signed out; open its `/media/` path | 200 with the right type and bytes; 404; 404; login redirect; 404 (NFR-03) |
-| TC-59 | `complaints/tests.py` | S-03 with own, supported and someone else's complaints; status filter; search by room and tracking ID | Own and supported (labelled) only; filter and `?q=` work; another student's ID finds nothing (VR-14) |
+| TC-59 | `complaints/tests.py` | S-03 with own, supported and someone else's complaints; status filter; search by room and tracking ID | Own and supported (labelled) only; filter and `?q=` work; another student's ID finds nothing (VR-14). Sprint 5: part of a tracking ID still lists it; the exact ID (any case) now opens S-04 (was: listed it; TC-107) |
 | TC-60 | `complaints/tests.py` | S-01 with one open, one resolved and one supported complaint | Cards 1, 1, 0, 1; recent complaints; New complaint and My complaints links enabled |
 | TC-61 | `complaints/tests.py` | Super Admin opens a complaint and the complaint list in `/django-admin/` (C-16, I-53) | 200; attachment shown as text; no Save or Delete button; a delete POST is refused (403) |
 
@@ -209,7 +209,7 @@ Run `python manage.py seed_demo` and `python manage.py runserver`, then for each
 
 1. Log in on the matching tab; the correct home page opens. Log in on the wrong tab; the message names the right tab (VR-15).
    Keyboard only: Tab reaches the login type tabs, arrow keys switch them, the focused tab has an outline.
-2. Every enabled sidebar link opens without an error; disabled links show the sprint they arrive in.
+2. Every sidebar link opens without an error (from Sprint 5 no link is disabled).
 3. Opening another role's page gives 403.
 4. Profile: save name and phone; change password; log out.
 5. Top bar: NSU logo and UniFix wordmark centred together as one unit on one centre line, left zone empty, tools right. Check at 1440, 1280, 1024 and 900 px: the tools never overlap the centre group.
@@ -242,12 +242,22 @@ From Sprint 3 (fresh database, `seed_demo`):
 From Sprint 4 (fresh database, `seed_demo`):
 
 25. As Rafiq: S-01 shows UF-0001 with Confirm fix and Reopen ("Confirm or reopen by <today + 2>") and UF-0005 with Rate; the bell shows 1. On UF-0001, Reopen without a reason keeps the form open with an error; with a reason it becomes Reopened and the IT admin gets "UF-0001 was reopened by the student: …".
-26. **Test only — never in a demo; reset the DB afterwards.** **Reopen window ended (D4):** the seed has no Resolved complaint past its window, so make one: `python manage.py shell -c "from complaints.models import Complaint; from django.utils import timezone; from datetime import timedelta; Complaint.objects.filter(tracking_id='UF-0001').update(resolved_at=timezone.now() - timedelta(days=9))"`. S-04 and S-01 show Confirm fix and a disabled Reopen with "Reopen window ended <date>". Confirm fix still closes it. Reset the database afterwards (delete `db.sqlite3` and `media/`, `migrate`, `seed_demo`).
+26. **Reopen window ended (D4):** from Sprint 5 the seed has one: log in as Sakib Hossain (`sakib.hossain@northsouth.edu`). S-01 and S-04 for UF-0015 show Confirm fix and a disabled Reopen with "Reopen window ended <date>". Confirm fix still closes it; reset with `seed_demo` on a fresh database afterwards.
 27. On UF-0005: Rate 4 stars with a comment; the Rate button is replaced by "Your rating"; the Facilities admin's bell goes up by one.
 28. As `fac.admin@northsouth.edu`: A-01 shows 0 / 1 / 2 / 0 / 4.0; every card opens an A-02 list with exactly that many rows (Resolved this week: `?status=all&resolved=week`). Students shows Ayesha, Rafiq and Zubair only; Rafiq's record shows Facilities complaints only, no buttons; Arif's record gives 404.
 29. As `it.admin@northsouth.edu` on UF-0012: Reject → the reason dropdown; Other without details is refused; Duplicate with details rejects it, and the student sees "UF-0012 was rejected: Duplicate: …".
 30. As the Super Admin: A-01 shows 2 / 2 / 4 / 1 / 4.0. On UF-0010 Reassign to IT Services with a reason: it is Submitted in IT, the student and the IT admin are notified. Users: filter by role, department and state; Arif is Suspended. Add admin with a temporary password, then log in as that admin on the Staff tab. Suspend a student who is signed in in another browser: their next click goes to the login page with "Account inactive". Your own account has no Suspend or Delete button and its role cannot be changed.
 31. Repeat 25, 28 and 30 at 375 px: no sideways page scroll; tables scroll inside their cards.
+
+From Sprint 5 (fresh database, `seed_demo` run twice: the second run reports 0 new complaints and 0 new Sprint 4 steps):
+
+32. As `fac.admin@northsouth.edu`: A-01 shows three charts under the tables: By status (Verified 1, In progress 1, Closed 2, Reopened 1, the rest 0), By category (Electrical 2, then Air conditioning, Furniture, Plumbing 1), Weekly trend (8 weeks, the numbers above the columns). No "Sprint 5" text anywhere.
+33. Top-bar search "Rafiq": "Search results for “Rafiq”", tabs Complaints (2) and Students (1); each tab shows that many rows. Search `uf-0003`: A-03 opens. Search `UF-0001` (IT): no rows (VR-02).
+34. As the Super Admin: Reports in the sidebar opens SA-01: Total open 9 ("now · across 3 departments"), Overdue 4, Average resolution time 5.8 days ("5 resolved in period"), Average rating 4.0, Active students 9 ("now · 1 suspended"); Arif Mahmud under Recently suspended users. From after To, To in the future and a range over 24 months each show an error and the last 6 months. Search "admin": three tabs, Users (5).
+35. As the Super Admin on A-03 UF-0013: the history ends with "Rated 4 ★" by Zubair Ahmed and the comment.
+36. As Sakib Hossain: S-01 Awaiting 1 with UF-0015 (item 26); search `uf-0002` (supported) opens its limited S-04; search `UF-0001` finds nothing.
+37. Top bar at 1000, 900, 700 and 640 px: one row, search and bell as icons, no overlap with the wordmark; focusing the search widens it. Below 640 px the tools move to a second row.
+38. Repeat 32, 34 and 36 at 375 px: no sideways page scroll; charts fit their cards; stat cards two per row.
 
 ## 5. Planned for Later Sprints
 
@@ -256,4 +266,4 @@ From Sprint 4 (fresh database, `seed_demo`):
 | 2 | VR-01 (limited view, role/department actor names, 404 for others, private files), VR-07 (type, content match, 15 MB, 5 files), VR-08, VR-09 (own, twice, not open), duplicate rule and two-step S-02 (`03` §6), C-04 routing, `submit()` history and notifications, `can_view_complaint()`, S-01 and S-03 lists and filters, Sprint 2 seed data. Test cases TC-36 onwards are added here with the code. |
 | 3 | VR-02, VR-03, VR-04 (reject reason, resolve note), VR-05, VR-16; workflow methods and their history and notifications (`03` §4), `allowed_actions(user)`, A-02 filters and search, A-03 action bar, console files, notifications list and bell, S-04 Withdraw, seed on the real methods. Test cases TC-62 onwards are added here with the code. |
 | 4 | VR-04 (reopen reason), VR-06, VR-10, VR-12, VR-13 (SA-03), VR-14 (A-04/A-05 scope). Done: TC-83 to TC-98 |
-| 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts, `suspended_at`, seed UF-0015 (D4), A-03 Rated entry. Planned: TC-99 to TC-112 (CR-17) |
+| 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts, `suspended_at`, seed UF-0015 (D4), A-03 Rated entry: TC-99 to TC-112 (CR-17), written in Sprint 5 |
