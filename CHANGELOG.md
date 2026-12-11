@@ -10,11 +10,14 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions match Git tags.
 - Top-bar search (C-18): a GET form to S-03 (students) or A-02 (admins); an exact tracking ID the user may see opens the complaint; admin results tabs Complaints, Students and (Super Admin) Users with counts (`console/search_tabs.html`, `search_tabs()`).
 - Seed: UF-0015, a Resolved complaint past its reopen window (D4); Arif Mahmud stays suspended on a second run, so his `suspended_at` does not change.
 - A-03 history ends with "Rated <n> ★" and the comment for a rated complaint; favicon `static/img/favicon.svg`.
-- Tests TC-99 to TC-112 (116 in total).
+- Tests TC-99 to TC-113 (117 in total).
+- FB-21: an empty Students or Users search tab says what search looks at (name, student ID and email).
 ### Changed
 - Top bar (FB-19): from 640 to 1000 px it stays on one row; search shows as its icon and widens while focused (CSS `:focus-within`), the bell as an icon with the number.
 - Spacing (FB-13): on phones less space under page titles and stat cards two per row; more room between A-03 action buttons.
 - S-03 search with an exact tracking ID opens S-04 (TC-59 updated).
+- Top bar (FB-21): three columns, brand | search | tools (`auto / minmax(0, 1fr) / auto`): brand at the left, search centred up to 520 px and the only part that shrinks, tools at the right; from 640 to 999 px the user menu shows the avatar only; below 640 px one row when it fits. Zone classes `topbar-middle` and `topbar-tools` replace `topbar-left`, `topbar-center` and `topbar-right`. Fixes the search sliding under the bell at about 1000–1900 px.
+- A-01 and SA-01 column charts: labels wrap onto two lines in narrow cards instead of running into each other (seen at 1024 px).
 - Docs, Sprint 5 handover: walkthrough `docs/walkthroughs/sprint-5.md`; mockups README (A-01, SA-01 and search rows now Real, UF-0015, Sprint 5 differences); screenshots README; `02` §4 resolution-time rule; `05` `search_tabs()`; `07` build decisions; `08` Iteration 5; `10` §3 TC-59, §4 Sprint 5 checklist; `11` statuses.
 - Docs, Sprint 5 doc-first (CR-17, FB-13, FB-19, FB-20): A-01 chart definitions and the SA-01 period rule ("now" vs "in period") in `02` §4; `User.suspended_at` (`03` §4, `05` §3, ER diagram); search rules, admin results tabs and the exact tracking ID jump on complaint lists in `04`; SA-01 written out; report functions (`console/reports.py`), search functions (`complaints/search.py`) and scopes (`accounts/permissions.py`) named in `05`; chart classes `chart-bar` and `chart-col`; seed UF-0015 (D4); FB-19 top bar; "Rated" history entry; favicon; `link-disabled` retired; decisions, ownership register (#1–#14), three-update plan, OP-10/OP-11 not picked and the chat assistant plan (C-19, CR-18, Sprint 6) in `07`; FB-20, CR-17, CR-18 and version rows in `08`; I-88 to I-106 in `09` (R-01–R-36 superseded); TC-99 to TC-112 planned in `10`; `11` status line, US-17 and three updates; Sprint 6 row in `01`; `verify_docs.py` lists planned IDs separately.
 ### Removed

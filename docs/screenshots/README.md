@@ -4,6 +4,10 @@ Evidence of the current interface, taken from the local development server with 
 
 **Sprint 5** (branch `feature/sprint-5`, December 2026): after a database reset and `seed_demo` (run twice; the second run adds nothing), same headless Chrome sizes. A-01 (charts) and S-01 at phone width (FB-13 spacing) were retaken; SA-01, the search results tabs, the top bar at 900 px (FB-19), the A-03 Rated entry and UF-0015 are new. Marked *(Sprint 5)*.
 
+**FB-21 top bar (December 2026, before the Sprint 5 merge):** the top bar now has the brand at the left, the search in the middle and the tools at the right (`04` Layout). The Sprint 5 shots above and below, plus `admin/40` and `admin/41`, were retaken with it.
+
+**Stale top bar:** these older shots still show the earlier bar (brand centred, empty left zone, search and tools squeezed into the right third). The page content below the bar is still correct; retake them when the pages next change. `public/01` to `04`; `student/01` to `11`, `13` to `21`; `admin/02`, `08` to `21`, `23` to `32`. Not affected: `admin/04` to `07` (the Django admin has its own header). They were not retaken in one run because several show states made by hand at the time (open forms, refused uploads, the Sprint 3 and Sprint 4 seed days), which the current seed does not reproduce.
+
 Demo accounts: see the README ("Demo accounts").
 
 ## Public (P-01, P-02)
@@ -84,7 +88,9 @@ Demo accounts: see the README ("Demo accounts").
 | `admin/36-search-students-tab.png` | The same search, Students (1) tab on A-04 *(Sprint 5)* |
 | `admin/37-search-users-tab.png` | Super Admin search "admin": Complaints, Students and Users tabs, Users (5) on SA-02 *(Sprint 5)* |
 | `admin/38-detail-rated-history.png` | A-03 UF-0013: the history ends with "Rated 4 ★" by Zubair Ahmed and his comment *(Sprint 5)* |
-| `admin/39-top-bar-900.png` | The top bar at 900 px on one row: search and bell as icons (FB-19) *(Sprint 5)* |
+| `admin/39-top-bar-900.png` | The top bar at 900 px on one row: brand left, search icon, bell icon with the number, avatar only, Log out (FB-19, FB-21) *(Sprint 5)* |
+| `admin/40-search-students-empty.png` | Search "chair" as the Facilities admin: Students (0) tab with "No students match “chair”. Student search looks at name, student ID and email." (FB-21) *(Sprint 5)* |
+| `admin/41-top-bar-1024.png` | A-01 at 1024 px as the Facilities admin (long role line): brand left, search in the middle, tools right, nothing overlaps (FB-21) *(Sprint 5)* |
 
 ## Final mockups (CR-15)
 

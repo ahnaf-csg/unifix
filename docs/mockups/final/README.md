@@ -108,10 +108,11 @@ The Sprint 5 pages follow mockups 01, 02, 07, 13 and 14, with these decided diff
 - **SA-01 tables:** Recently suspended users has the note "Currently suspended · not filtered by date"; the scorecard and hotspots have a one-line caption saying what is "now" and what is "in period" (not in the mockup).
 - **SA-01 date filter:** a refused range (From after To, To in the future, more than 24 months) shows its error above the filter and the last 6 months (not in the mockup).
 - **Search:** page subtitle without "(VR-14)"; the Students tab is the built A-04 page with its search form and account badges (mockup 14 shows the table only); the Complaints tab also has the Sprint 4 "Resolved in the last 7 days" filter; the Super Admin has a third tab, Users (no mockup); while `q` is set the results head replaces the page title, so SA-02's Add admin button shows only without a search.
-- **Top bar (FB-19):** from 640 to 1000 px search and the bell show as icons on one row (the mockups are at 1440 px and unaffected).
+- **Top bar (FB-19, FB-21):** the built bar has the brand at the far left, the search centred in the middle (up to 520 px) and the tools at the right; the mockups show the earlier centred brand with an empty left zone. From 640 to 999 px search and the bell show as icons on one row and the user menu as the avatar only.
+- **Empty Students or Users tab (FB-21):** "No students match “<q>”. Student search looks at name, student ID and email." (no mockup).
 - **Charts:** class names `chart-bar` and `chart-col` (mockups: `bar`, `col`); every zero bar is printed with its 0, as in the mockups.
 
-Sprint 5 screenshots (fresh seed): A-01 `admin/01`, `03`, `22` (phone); SA-01 `admin/33`, `34` (phone); search `admin/35`, `36`, `37`, `39` (900 px); A-03 Rated entry `admin/38`; S-01 with UF-0015 `student/23`; S-03 search `student/22`.
+Sprint 5 screenshots (fresh seed): A-01 `admin/01`, `03`, `22` (phone); SA-01 `admin/33`, `34` (phone); search `admin/35`, `36`, `37`, `40` (empty Students tab); top bar `admin/39` (900 px), `41` (1024 px); A-03 Rated entry `admin/38`; S-01 with UF-0015 `student/23`; S-03 search `student/22`.
 
 ## Files
 

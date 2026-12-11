@@ -141,9 +141,26 @@ Likely questions:
 | D6 FB-13 spacing | `unifix.css` | Phones: 16 px under the page subtitle (was 26), stat cards two per row (`min-width: 140px`). A-03 action bar gaps 16/24 px (were 12/16). |
 | D7 | – | Dropped; logged in `09` (I-106): the R-01–R-36 Sprint 3 checklist is superseded by the test suite and the Sprint 5 browser check. |
 
+### FB-21 browser review (Ahnaf, Dec 2026), fixed under CR-17
+
+**1. Top bar layout.** The old grid was `1fr / auto / 1fr`: an empty left third, the brand centred, and the tools squeezed into the right third. With a long role line ("Department admin · Facilities Management") the search box slid under the bell at about 1000–1900 px.
+
+- `templates/partials/topbar.html`: the empty `topbar-left` div and the `topbar-center` wrapper are gone. The grid children are now `<a class="brand">`, `<form class="topbar-middle" role="search">` and `<div class="topbar-tools">` (bell and user menu). Signed-out pages have the brand only.
+- `static/css/unifix.css` §4: `.topbar { grid-template-columns: auto minmax(0, 1fr) auto; }`. "auto" columns always get their full width; `minmax(0, 1fr)` takes what is left and may shrink to 0, so only the search shrinks and the tools can never be overlapped. `.topbar-middle` is centred in its column with `max-width: 520px`. The brand has `white-space: nowrap` so its subtitle cannot wrap. Left padding 22 px puts the logo in line with the sidebar links' text.
+- §13a, 640–999 px: the search form moves to the right of its column as a 36 px icon; `.topbar-middle:focus-within` makes it fill the column. The bell is an icon and the number; the user menu shows the avatar only. The old "hide the user menu while searching" rule is no longer needed, because the tools have their own column.
+- Below 640 px the bar is a wrapping flex row (`flex-wrap: wrap; justify-content: flex-end`, brand `margin-right: auto`), and the subtitle hides. At 375 px the logo, wordmark, search icon, bell, avatar and Log out fit on one row; while the search is open (`flex: 1 0 160px`), or on a 320 px screen, the tools wrap to a second row.
+
+**2. Empty Students and Users tabs.** `console/student_list.html` and `user_list.html` say "No students match “<q>”. Student search looks at name, student ID and email." (Users: "User search looks at name, student ID and email.") when `q` is set and there are no rows. The text names student ID for Users too, because SA-02 uses the same `search_people()`. What it matches did not change. TC-113.
+
+**Found in the same check:** at 1024 px the Weekly trend's date labels ran into each other. `.col-label` may now wrap ("19" over "Oct") and always reserves two lines, so all columns keep one baseline.
+
+Likely questions:
+- *Why `minmax(0, 1fr)` and not `1fr`?* A plain `1fr` cannot shrink below its content's minimum width, so a long placeholder could still push the tools. `minmax(0, …)` lets it shrink to nothing.
+- *Why is the search an icon below 1000 px?* There is room for a box at 900 px now. The review asked for the icon (FB-19), and it keeps the bar calm at tablet widths.
+
 ---
 
-## 8. Tests (116 in total, 15 new)
+## 8. Tests (117 in total, 16 new)
 
 | TC | File | What it proves |
 |---|---|---|
@@ -160,8 +177,9 @@ Likely questions:
 | TC-110 | `complaints/tests.py` | SA-01: 403 for others, captions, card links, refused ranges |
 | TC-111 | `complaints/tests.py` | top-bar form per role, tabs and counts, Reports link, no sprint labels, favicon |
 | TC-112 | `complaints/tests.py` | A-03 history ends with "Rated 4 ★" |
+| TC-113 | `complaints/tests.py` | FB-21: top bar columns, no old zone classes; empty Students and Users tabs explain what search looks at; login shows the brand only |
 
-Changed expectation: **TC-59**, where an exact tracking ID on S-03 used to list the complaint and now opens S-04 (`10` §3). No other existing test changed.
+Changed expectation: **TC-59**, where an exact tracking ID on S-03 used to list the complaint and now opens S-04 (`10` §3). No other existing test changed. (TC-111, new this sprint, now expects the form's `class="topbar-middle"`.)
 
 ---
 
@@ -176,4 +194,4 @@ python manage.py test
 python docs/verify_docs.py
 ```
 
-Manual checks: `10_test_plan.md` §4 items 26 and 32–38. For a clean demo, reset with `seed_demo` on a fresh database (delete `db.sqlite3` and `media/`, `migrate`, `seed_demo`).
+Manual checks: `10_test_plan.md` §4 items 5, 26 and 32–38. For a clean demo, reset with `seed_demo` on a fresh database (delete `db.sqlite3` and `media/`, `migrate`, `seed_demo`).
