@@ -68,7 +68,12 @@
       </table>
     </div>
   {% else %}
-    <p class="text-muted">No users match these filters.</p>
+    {# FB-21: with a search, say what it looks at (search_people(): name, student ID, email). #}
+    {% if query %}
+      <p class="text-muted">No users match “{{ query }}”. User search looks at name, student ID and email.</p>
+    {% else %}
+      <p class="text-muted">No users match these filters.</p>
+    {% endif %}
   {% endif %}
 </div>
 {% endblock %}

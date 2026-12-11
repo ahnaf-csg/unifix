@@ -57,31 +57,29 @@ body:not(:has(> .sidebar)) > .main { max-width: 480px; margin: 40px auto; paddin
 .row { display: flex; gap: 16px; flex-wrap: wrap; }
 .row > * { flex: 1 1 0; min-width: 200px; }
 
-/* ---------- 4. Top bar (docs/04 Layout, CR-11 amended, CR-14 NSU Navy) ----------
-   Three zones on one row: empty left zone, centre group (NSU logo + UniFix
-   wordmark), tools (right, signed-in pages only). The two outer columns are
-   equal (1fr), so the centre group stays centred whether or not the right
-   zone is shown. */
+/* ---------- 4. Top bar (docs/04 Layout, CR-14 NSU Navy, FB-21) ----------
+   Three columns on one row: brand | search | tools. The brand and the tools are
+   "auto" (always their full width); the search column is minmax(0, 1fr), so it
+   takes the space left over and is the only part that shrinks. Signed-out pages
+   have the brand only. */
 .topbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
   min-height: 64px;
-  padding: 8px 24px;
+  padding: 8px 22px;  /* 22 px: the logo lines up with the sidebar links' text */
   background: var(--navy);
   color: var(--on-navy);
 }
-.topbar-left { justify-self: start; display: flex; align-items: center; }
-.topbar-center { justify-self: center; }
-.topbar-right { justify-self: end; display: flex; align-items: center; gap: 14px; min-width: 0; max-width: 100%; }
-/* Only the search form shrinks; the bell and user menu keep their size on one line. */
-.topbar-right > :not([role="search"]) { flex-shrink: 0; white-space: nowrap; }
-.topbar-right > [role="search"] { display: flex; flex: 0 1 260px; min-width: 0; margin: 0; }
+/* Search column: the form is centred in the free space, at most 520 px wide. */
+.topbar-middle { justify-self: center; display: flex; width: 100%; max-width: 520px; min-width: 0; margin: 0; }
+/* Tools: bell and user menu keep their size on one line. */
+.topbar-tools { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
 
-/* Centre group: NSU logo beside the UniFix wordmark, subtitle underneath.
+/* Brand: NSU logo beside the UniFix wordmark, subtitle underneath.
    align-items: center puts the logo and the text block on one centre line. */
-.brand { display: flex; align-items: center; gap: 10px; color: var(--on-navy); font-weight: bold; font-size: 18px; line-height: 1.15; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--on-navy); font-weight: bold; font-size: 18px; line-height: 1.15; white-space: nowrap; }
 .brand:hover { text-decoration: none; }
 /* The NSU logo sits on a small white rounded tile so it stays readable on navy (CR-14). */
 .topbar-logo { display: block; height: 44px; width: auto; flex: none; padding: 4px; background: var(--on-navy); border-radius: 8px; }
@@ -91,7 +89,7 @@ body:not(:has(> .sidebar)) > .main { max-width: 480px; margin: 40px auto; paddin
    it collapses to just the icon and widens while it has focus (FB-19). */
 .topbar-search {
   width: 100%;
-  min-width: 120px;
+  min-width: 0;
   border: 1px solid transparent;
   border-radius: 6px;
   padding: 8px 12px 8px 32px;
@@ -407,7 +405,9 @@ form:has(input[name="login_type"][value="staff"]:checked) .tab-panel[data-tab="s
 .col-bar { position: relative; width: 18px; min-height: 2px; background: var(--primary); border-radius: 3px 3px 0 0; }
 .col-bar-alt { background: #0d8a7a; }
 .col-value { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 2px; font-size: 11px; font-weight: bold; }
-.col-label { margin: 6px 0 2px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+/* Labels may wrap ("19" over "Oct") when the card is narrow, e.g. three cards in a row at
+   1024 px; two lines are always reserved so every column's plot stays on one baseline. */
+.col-label { margin: 6px 0 2px; min-height: 2.4em; font-size: 11px; line-height: 1.2; color: var(--muted); text-align: center; }
 .chart-legend { margin-top: 8px; font-size: 12px; color: var(--muted); }
 .legend-key { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 8px; background: var(--primary); border-radius: 2px; }
 .legend-key:first-child { margin-left: 0; }
@@ -420,21 +420,21 @@ a.tab[aria-current="page"] { color: var(--primary); background: var(--primary-so
 .text-muted { color: var(--muted); }
 .text-mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); }
 
-/* ---------- 13a. Narrower screens: keep the centred wordmark clear ---------- */
-@media (max-width: 1300px) {
-  .user-menu > span:not(.avatar) { display: none; }  /* name and role; the avatar stays */
-}
-@media (max-width: 1000px) {
-  /* FB-19 (Sprint 5): the three zones stay on one row. Search shows as its magnifier
-     icon and widens while it has focus (CSS :focus-within, no JavaScript); the bell
-     shows a bell icon and the unread number (its aria-label still says "Notifications"). */
-  .topbar { row-gap: 8px; column-gap: 8px; padding: 8px 12px; }
-  .topbar-right { gap: 8px; }
+/* ---------- 13a. Narrower screens: top bar (FB-19, FB-21) ---------- */
+@media (max-width: 999px) {
+  /* 640 to 999 px: still one row. Search shows as its magnifier icon at the right of
+     its column and widens to fill the column while it has focus (CSS :focus-within, no
+     JavaScript). The bell shows a bell icon and the number (its aria-label still says
+     "Notifications"); the user menu shows the avatar only; Log out stays. */
+  .topbar { gap: 8px; padding: 8px 12px 8px 22px; }  /* left still in line with the sidebar */
+  .topbar-tools { gap: 8px; }
   .user-menu { padding-left: 8px; border-left: none; }
-  .topbar-right > [role="search"] { flex: 0 0 auto; }
+  .user-menu > span:not(.avatar) { display: none; }  /* name and role */
+  .topbar-middle { justify-self: end; width: auto; }
+  .topbar-middle:focus-within { width: 100%; }
   .topbar-search { width: 36px; min-width: 36px; padding: 8px 0 8px 34px; background-position: center; }
   .topbar-search::placeholder { color: transparent; }
-  [role="search"]:focus-within .topbar-search { width: 180px; padding-right: 10px; background-position: 10px center; }
+  .topbar-middle:focus-within .topbar-search { width: 100%; padding-right: 10px; background-position: 10px center; }
   .bell {
     font-size: 0;  /* hides the word "Notifications"; the number keeps its size */
     padding: 8px 10px 8px 30px;
@@ -444,14 +444,14 @@ a.tab[aria-current="page"] { color: var(--primary); background: var(--primary-so
   .bell:hover { background-color: rgba(255, 255, 255, .2); }
   .bell-count { font-size: 13px; margin-left: 0; }
 }
-@media (min-width: 640px) and (max-width: 1000px) {
-  /* While the search has focus there is no room for the avatar and Log out on one row. */
-  .topbar-right:focus-within .user-menu { display: none; }
-}
 @media (max-width: 639px) {
-  /* Phones: logo and wordmark on the first row, tools on a second row. */
-  .topbar-right { grid-column: 1 / -1; justify-self: stretch; justify-content: flex-end; }
-  .topbar-right > [role="search"] { margin-right: auto; }
+  /* Phones: a wrapping row instead of the grid. Logo and wordmark (no subtitle), search
+     icon, bell, avatar and Log out stay on one row when they fit; otherwise, and while
+     the search is open, the tools wrap to a second row. */
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+  .brand { margin-right: auto; }  /* brand left; search and tools right, also on a second row */
+  .brand small { display: none; }
+  .topbar-middle:focus-within { flex: 1 0 160px; }
 }
 
 /* ---------- 13b. Phones and small tablets (NFR-05) ---------- */
@@ -465,6 +465,7 @@ a.tab[aria-current="page"] { color: var(--primary); background: var(--primary-so
   /* Phones: the logo shrinks first; search collapses to its magnifier icon. */
   .brand { gap: 8px; }
   .topbar-logo { height: 38px; }
+  .topbar { padding-left: 12px; }  /* the sidebar is now a row under the bar */
   .sidebar { display: flex; gap: 4px; overflow-x: auto; padding: 8px; }
   .sidebar-label { display: none; }
   .sidebar-link { white-space: nowrap; margin: 0; }

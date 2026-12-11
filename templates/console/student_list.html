@@ -49,7 +49,12 @@
       </table>
     </div>
   {% else %}
-    <p class="text-muted">No students match.</p>
+    {# FB-21: with a search, say what it looks at, so an empty Students tab does not look broken. #}
+    {% if query %}
+      <p class="text-muted">No students match “{{ query }}”. Student search looks at name, student ID and email.</p>
+    {% else %}
+      <p class="text-muted">No students match.</p>
+    {% endif %}
   {% endif %}
   {% if not user.is_super_admin %}
     <p class="form-help section">Read-only. Counts cover complaints in {{ user.department.name }} only.</p>
