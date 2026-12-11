@@ -1,0 +1,21 @@
+{# CH-01 Chat assistant (C-19, docs/04): launcher and panel, on every signed-in page. #}
+{# Both are position: fixed, so they never take a cell of the page grid. The panel is #}
+{# closed on every page load; static/js/assistant.js opens it and asks assistant:chat #}
+{# for the conversation so far. The message box is a real form with its own CSRF token, #}
+{# which the script sends in the X-CSRFToken header (docs/05 §8). #}
+<button class="chat-launcher btn btn-primary" type="button" aria-controls="chat-panel" aria-expanded="false" data-chat-open>Ask UniFix</button>
+<section class="chat-panel" id="chat-panel" aria-label="UniFix assistant" hidden>
+  <header>
+    <strong>UniFix assistant</strong>
+    <button class="btn btn-sm" type="button" data-chat-close>Close</button>
+  </header>
+  <div class="chat-log" aria-live="polite"></div>
+  <form method="post" action="{% url 'assistant:chat' %}" data-chat-form>
+    {% csrf_token %}
+    <div>
+      <input type="text" name="message" maxlength="500" autocomplete="off" aria-label="Message to the assistant" placeholder="Type a request or tap a chip">
+      <button class="btn btn-primary" type="submit">Send</button>
+    </div>
+    <p class="form-help">Messages you type are sent to an AI service to understand them. Don't type passwords or personal details.</p>
+  </form>
+</section>

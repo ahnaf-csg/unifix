@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "complaints",
     "notifications",
     "console",
+    "assistant",  # C-19 chat assistant (Sprint 6, CR-18)
 ]
 
 MIDDLEWARE = [
@@ -105,6 +106,16 @@ AUTH_PASSWORD_VALIDATORS = [
 # (I-33). Real passwords always use Django's default (PBKDF2) hasher.
 if len(sys.argv) > 1 and sys.argv[1] == "test":
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+# Chat assistant (C-19, docs/05 §8): any OpenAI-compatible /chat/completions
+# service (Groq, Gemini or a local Ollama). With any of the three empty the
+# assistant runs on chips only. The key lives in .env and is never committed.
+LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "").rstrip("/")
+LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
+LLM_MODEL = os.environ.get("LLM_MODEL", "")
+# Tests never call the network (docs/10 §3 Sprint 6): a key in .env is ignored.
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    LLM_API_KEY = ""
 
 
 # Internationalization
