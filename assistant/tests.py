@@ -775,6 +775,23 @@ class OtherRoleTests(AssistantTestCase):
         self.assertNotIn("chat-card", html)
         self.assertNotIn("confirm the fix", reply)
         self.assertNotIn("Good, let", reply)
+        # The model picks the student's closest intent: refused when the text names another
+        # role's action and none of the picked intent's words; kept otherwise.
+        html = self.say("verify UF-0006 with high priority",
+                        {"intent": "confirm", "fields": {"tracking_id": "UF-0006"}}, raw=True)
+        reply = text_of(html)
+        self.assertIn("That isn't something you can do here. Pick one:", reply)
+        self.assertNotIn("chat-card", html)
+        self.assertNotIn("confirm the fix", reply)
+        self.assertNotIn("Not available", reply)
+        self.chat(chip="cancel")
+        html = self.say("please confirm the fix, I verified it works",
+                        {"intent": "confirm", "fields": {"tracking_id": "UF-0001"}}, raw=True)
+        self.assertIn("Good, let's confirm the fix.", text_of(html))
+        self.assertNotIn("isn't something you can do", text_of(html))
+        card = card_of(html)
+        self.assertEqual(card["action"], reverse("student:complaint_action", args=["UF-0001", "confirm"]))
+        self.chat(chip="cancel")
         # Nothing names another role's action: the normal chips fallback.
         reply = self.say("my cat is hungry", {"intent": "none", "fields": {}})
         self.assertIn("I didn't catch that. Pick one:", reply)

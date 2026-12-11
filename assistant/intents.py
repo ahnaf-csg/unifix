@@ -568,6 +568,12 @@ def message_turn(request, state, text, reply):
         else:
             fallback(user, reply)
         return
+    # The model may still pick the closest of the role's own intents. Refuse only when the
+    # text names another role's action and none of the picked intent's words (I-116).
+    if other_role_intent(user, text) and not words_of(text) & intent_words(intent):
+        reply.say("That isn't something you can do here. Pick one:")
+        reply.chips = role_chips(user)
+        return
     given = dict(parsed["fields"])
     if tracking_id:
         given["tracking_id"] = tracking_id  # the ID as typed wins over the model's copy
@@ -673,6 +679,19 @@ def other_role_intent(user, text):
         if re.search(rf"\b{re.escape(chip_label(intent).casefold())}\b", typed):
             return intent
     return ""
+
+
+# Words too common to show which intent a message means (docs/05 §8).
+STOP_WORDS = {"a", "an", "the", "my", "of", "to"}
+
+
+def words_of(text):
+    return set(re.findall(r"[a-z]+", text.casefold()))
+
+
+def intent_words(intent):
+    """The words of an intent's chip or button label and of its name (docs/05 §8, I-116)."""
+    return (words_of(chip_label(intent)) | set(intent.split("_"))) - STOP_WORDS
 
 
 def advance(request, state, reply):
