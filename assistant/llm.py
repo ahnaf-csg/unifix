@@ -37,7 +37,7 @@ def llm_enabled():
 
 def menu_lists():
     """The choices the model may use, as plain labels (no records, no names of people)."""
-    from .intents import REPORTS  # intents.py imports this module, so import here
+    from .intents import EXPLAIN_TOPICS, REPORTS  # intents.py imports this module, so import here
 
     return {
         "category": list(
@@ -55,6 +55,7 @@ def menu_lists():
         "report": [label for _, label in REPORTS],
         "role": [label for _, label in User.Role.choices],
         "state": [label for _, label in User.AccountState.choices],
+        "topic": [label for _, label in EXPLAIN_TOPICS],
     }
 
 
@@ -107,17 +108,18 @@ def json_object(text):
     return json.loads(text[start : end + 1])
 
 
-def parse_message(role, text, state):
-    """Read `text` into {"intent": str, "fields": {name: str}}, or None (chips fallback).
+def ask_model(system, text):
+    """Send one system prompt and the typed text; the reply's JSON object, or None.
 
-    `role` is the user's role value; `state` is {"intent": ...} only (docs/05 §8).
+    Retries once without response_format when the service refuses it (HTTP 400).
+    Any problem is logged by its kind only, never with what the user typed.
     """
     if not llm_enabled():
         return None
     body = {
         "model": settings.LLM_MODEL,
         "messages": [
-            {"role": "system", "content": system_prompt(role, state)},
+            {"role": "system", "content": system},
             {"role": "user", "content": text},
         ],
         "temperature": 0,
@@ -131,11 +133,19 @@ def parse_message(role, text, state):
         response.raise_for_status()
         data = json_object(response.json()["choices"][0]["message"]["content"])
     except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as error:
-        # Log the kind of failure only, never what the user typed.
         status = getattr(getattr(error, "response", None), "status_code", "")
         logger.warning("Chat assistant: language model call failed (%s %s)", type(error).__name__, status)
         return None
-    if not isinstance(data, dict) or not isinstance(data.get("intent"), str):
+    return data if isinstance(data, dict) else None
+
+
+def parse_message(role, text, state):
+    """Read `text` into {"intent": str, "fields": {name: str}}, or None (chips fallback).
+
+    `role` is the user's role value; `state` is {"intent": ...} only (docs/05 §8).
+    """
+    data = ask_model(system_prompt(role, state), text)
+    if data is None or not isinstance(data.get("intent"), str):
         return None
     fields = data.get("fields") or {}
     if not isinstance(fields, dict):
@@ -147,3 +157,22 @@ def parse_message(role, text, state):
         if isinstance(value, (str, int, float)) and not isinstance(value, bool) and str(value).strip():
             clean[str(name)] = str(value).strip()
     return {"intent": data["intent"].strip(), "fields": clean}
+
+
+def parse_field(field, choices, text):
+    """One waiting choice (docs/05 §8): which of `choices` (labels) the typed `text` means.
+
+    The model sees only the field's name, its choice labels and the text. Returns
+    the label it picked, or None; the caller checks it against the choices and the
+    page's form again, so a wrong pick is never used.
+    """
+    system = "\n".join([
+        "A user of UniFix, a campus complaint system, was asked for one value and typed an answer.",
+        'Reply with JSON only: {"value": "<one choice, copied exactly>"}.',
+        'If the answer does not clearly mean one of the choices, reply {"value": ""}. Never guess.',
+        f"Field: {field}",
+        "Choices: " + " | ".join(choices),
+    ])
+    data = ask_model(system, text)
+    value = data.get("value") if data else None
+    return value.strip() if isinstance(value, str) and value.strip() else None

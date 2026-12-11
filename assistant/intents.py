@@ -10,7 +10,10 @@ an intent and fields. One request goes like this:
                     choices, and the complaint with get_complaint_for_user()
     advance()       ask for the next missing field (slot filling), or
     finish()        run the intent: a read answer from the pages' functions,
-                    a link, or (Sprint 6 steps 3-5) a confirm card
+                    a link, or a confirm card (the page's own form, posting to
+                    the existing URL; docs/03 §8 item 5)
+    check_done()    on the next request, the "✓ Done: …" line when the card's
+                    history row, rating or account change exists
 
 Nothing here writes to the database. Answers are worded by
 templates/assistant/reply.html; numbers come from the same functions as the
@@ -18,7 +21,9 @@ pages (console/reports.py, complaints/search.py, queue_rows(), user_rows()).
 """
 
 import re
-from datetime import timedelta
+import time
+from datetime import datetime, timedelta
+from functools import partial
 from urllib.parse import urlencode
 
 from django.core.exceptions import ValidationError
@@ -38,8 +43,8 @@ from accounts.permissions import (
     student_scope,
     visible_complaints,
 )
-from complaints.forms import LocationForm, RateForm, ReopenForm
-from complaints.models import Category, Complaint, Department
+from complaints.forms import ComplaintForm, LocationForm, RateForm, ReopenForm
+from complaints.models import Category, Complaint, ComplaintUpdate, Department, Rating, Support
 from complaints.search import find_complaint, search_complaints, search_people
 from complaints.views import public_actor
 from console.forms import ACTION_FORMS, ReassignForm, ReportPeriodForm
@@ -65,11 +70,11 @@ from . import llm
 
 STUDENT_INTENTS = [
     "new_complaint", "support", "track", "my_complaints", "search",
-    "withdraw", "confirm", "reopen", "rate", "notifications", "profile", "help",
+    "withdraw", "confirm", "reopen", "rate", "notifications", "profile", "help", "explain",
 ]
 ADMIN_INTENTS = [
     "attention", "queue", "show_complaint", "start_review", "verify", "reject",
-    "start_work", "resolve", "note", "student_record", "notifications", "profile", "help",
+    "start_work", "resolve", "note", "student_record", "notifications", "profile", "help", "explain",
 ]
 SUPER_ADMIN_INTENTS = ADMIN_INTENTS + [
     "reassign", "report", "find_user", "suspend", "reactivate", "create_user", "edit_user",
@@ -112,6 +117,8 @@ INTENT_HELP = {
     "notifications": "my latest notifications",
     "profile": "my profile and password (on its page)",
     "help": "what I can ask",
+    "explain": "explain a rule: the reopen window, who sees a complaint, Me too, overdue, statuses, "
+               "fix times, admin roles, what the chat can do",
 }
 
 # Fields the chat may collect per intent (the forms' own names, docs/05 §8).
@@ -140,6 +147,7 @@ INTENT_FIELDS = {
     "suspend": ("person",),
     "reactivate": ("person",),
     "edit_user": ("person",),
+    "explain": ("topic",),
 }
 
 # Fields that must be known before the intent can run, in the order they are asked.
@@ -165,6 +173,7 @@ REQUIRED = {
     "suspend": ("person",),
     "reactivate": ("person",),
     "edit_user": ("person",),
+    "explain": ("topic",),
 }
 # Asked only when the page's form says it is needed (e.g. details for "Other", D1).
 ASKED_IF_FORM_NEEDS = {"reject": ("details",)}
@@ -179,6 +188,47 @@ REPORTS = [
     ("monthly", "Monthly trend"),
     ("resolution", "Resolution time per department"),
 ]
+
+# Explain topics (docs/05 §8): the model may only pick one of these names; the
+# answers are fixed texts worded from docs/02 and docs/03 (answer_explain()).
+EXPLAIN_TOPICS = [
+    ("reopen_window", "Reopen window"),
+    ("who_sees", "Who can see my complaint"),
+    ("me_too", "What Me too does"),
+    ("overdue", "What overdue means"),
+    ("statuses", "Statuses in order"),
+    ("fix_time", "How long a fix takes"),
+    ("admin_roles", "What admins can do"),
+    ("chat_limits", "What the chat can and can't do"),
+]
+
+# Short fixed openers (docs/05 §8): the same words every time, never the model's.
+OPENERS = {
+    "new_complaint": "Got it, let's report that.",
+    "track": "Let's look that up.",
+    "my_complaints": "Here are your complaints.",
+    "search": "Let's search your complaints.",
+    "withdraw": "Okay, let's withdraw a complaint.",
+    "confirm": "Good, let's confirm the fix.",
+    "reopen": "Sorry it isn't fixed. Let's reopen it.",
+    "rate": "Thanks, let's rate the service.",
+    "attention": "Here's what needs attention.",
+    "queue": "Here's the queue.",
+    "show_complaint": "Let's open that complaint.",
+    "start_review": "Okay, let's start the review.",
+    "verify": "Okay, let's verify it.",
+    "reject": "Okay, let's reject it.",
+    "start_work": "Okay, let's start work.",
+    "resolve": "Okay, let's mark it resolved.",
+    "note": "Okay, let's add a note.",
+    "student_record": "Let's find that student.",
+    "reassign": "Okay, let's move it.",
+    "report": "Here are the figures.",
+    "find_user": "Let's find that account.",
+    "suspend": "Okay, let's suspend an account.",
+    "reactivate": "Okay, let's reactivate an account.",
+    "explain": "Here's how it works.",
+}
 
 # Chips per role (docs/04 CH-01).
 STUDENT_CHIPS = [
@@ -201,6 +251,22 @@ COMPLAINT_CARDS = {
     "start_review", "verify", "reject", "start_work", "resolve", "note", "reassign",
 }
 ACCOUNT_CARDS = {"suspend", "reactivate"}
+PENDING_MINUTES = 30  # a card shown longer ago gives no ✓ Done line (docs/05 §8)
+# The history row a card's post writes (docs/05 action mapping), for ✓ Done.
+DONE_ACTION = {
+    "new_complaint": ComplaintUpdate.Action.SUBMITTED,
+    "support": ComplaintUpdate.Action.SUPPORT,
+    "withdraw": ComplaintUpdate.Action.WITHDRAW,
+    "confirm": ComplaintUpdate.Action.CLOSE,
+    "reopen": ComplaintUpdate.Action.REOPEN,
+    "start_review": ComplaintUpdate.Action.START_REVIEW,
+    "verify": ComplaintUpdate.Action.VERIFY,
+    "reject": ComplaintUpdate.Action.REJECT,
+    "start_work": ComplaintUpdate.Action.START_WORK,
+    "resolve": ComplaintUpdate.Action.RESOLVE,
+    "note": ComplaintUpdate.Action.NOTE,
+    "reassign": ComplaintUpdate.Action.REASSIGN,
+}
 # Reached only by a chip: Me too is offered from the duplicate matches only (docs/05 §8).
 CHIP_ONLY = {"support"}
 
@@ -318,6 +384,7 @@ def clear_request(state):
 
 def handle(request, payload):
     """Answer one chat request and return the HTML to add to the panel (docs/05 §8)."""
+    check_done(request)
     state = load_state(request.session)
     if payload.get("open"):
         html = opening(request, state)
@@ -334,29 +401,120 @@ def handle(request, payload):
             message_turn(request, state, text, reply)
         else:
             fallback(request.user, reply)
-    html = (render_user(request, echo) if echo else "") + render_bot(request, reply)
+    html = done_html(request) + (render_user(request, echo) if echo else "") + render_bot(request, reply)
     if echo:
         state["log"].append({"who": "user", "html": render_user(request, echo)})
-    state["log"].append({"who": "bot", "html": render_bot(request, reply)})
+    entry = {"who": "bot", "html": render_bot(request, reply)}
+    if reply.card:
+        # Replayed with the card only while it is still the pending one (opening()).
+        reply.card = ""
+        entry["plain"] = render_bot(request, reply)
+    state["log"].append(entry)
     save_state(request.session, state)
     return html
 
 
 def opening(request, state):
-    """The panel was opened: the conversation so far, then a greeting, or the chips
-    when the last message has none."""
-    html = "".join(entry["html"] for entry in state["log"])
-    if not state["log"]:
+    """The panel was opened: the conversation so far (a card only while it is still
+    pending), the ✓ Done line once, then a greeting, or the chips when the last
+    message has none."""
+    log = state["log"]
+    pending = request.session.get("assistant_pending")
+    cards = [i for i, entry in enumerate(log) if "plain" in entry]
+    shown = []
+    for i, entry in enumerate(log):
+        live = pending and cards and i == cards[-1]
+        shown.append(entry["html"] if "plain" not in entry or live else entry["plain"])
+    html = "".join(shown)
+    done = done_html(request)
+    if done:
+        return html + done
+    if not log:
         reply = Reply()
         reply.say(f"Hi {request.user.full_name}. What can I help you with?")
         reply.chips = role_chips(request.user)
         html += render_bot(request, reply)
-    elif not state["intent"] and 'class="chat-chip"' not in state["log"][-1]["html"]:
+    elif not state["intent"] and 'class="chat-chip"' not in shown[-1]:
         reply = Reply()
         reply.say("What next?")
         reply.chips = role_chips(request.user)
         html += render_bot(request, reply)
     return html
+
+
+# --- Cards waiting and ✓ Done (docs/05 §8, docs/07 Q1) ------------------------------
+
+
+def set_pending(request, intent, target=""):
+    """Remember the card just shown; a newer card replaces it."""
+    request.session["assistant_pending"] = {
+        "intent": intent, "target": str(target), "since": timezone.now().isoformat(),
+    }
+
+
+def check_done(request):
+    """If the pending card's post went through, keep its ✓ Done line for this reply."""
+    pending = request.session.get("assistant_pending")
+    if not pending:
+        return
+    since = datetime.fromisoformat(pending["since"])
+    line = done_line(request.user, pending["intent"], pending["target"], since)
+    if line:
+        request.session["assistant_done"] = line
+        del request.session["assistant_pending"]
+        saved = request.session.get("assistant_state")
+        if saved:  # a finished card ends its request (docs/05 §8)
+            saved.update(intent="", fields={}, asking="")
+            request.session["assistant_state"] = saved
+    elif timezone.now() - since > timedelta(minutes=PENDING_MINUTES):
+        del request.session["assistant_pending"]
+
+
+def done_line(user, intent, target, since):
+    """What the card's post did, read from what it writes (the page's own records), or ""."""
+    if intent in ACCOUNT_CARDS:
+        person = User.objects.filter(pk=target).first()
+        if person is None:
+            return ""
+        if intent == "suspend" and person.suspended_at and person.suspended_at >= since:
+            return f"{person.full_name}'s account was suspended."
+        if intent == "reactivate" and person.account_state == User.AccountState.ACTIVE:
+            return f"{person.full_name}'s account was reactivated."
+        return ""
+    if intent == "mark_all_read":
+        unread = user.notifications.filter(is_read=False, created_at__lt=since).exists()
+        return "" if unread else "All notifications marked as read."
+    if intent == "rate":
+        rating = Rating.objects.filter(complaint__tracking_id=target, student=user, created_at__gte=since).first()
+        return f"{target} rated {rating.stars} ★." if rating else ""
+    updates = ComplaintUpdate.objects.filter(actor=user, action=DONE_ACTION[intent], created_at__gte=since)
+    if target:
+        updates = updates.filter(complaint__tracking_id=target)
+    update = updates.select_related("complaint__department").last()
+    if update is None:
+        return ""
+    complaint = update.complaint
+    if intent == "new_complaint":
+        return f"{complaint.tracking_id} submitted and sent to {complaint.department.name}."
+    if intent == "support":
+        return f"You now support {complaint.tracking_id}."
+    if intent == "note":
+        return f"Note added to {complaint.tracking_id}."
+    if intent == "reassign":
+        return f"{complaint.tracking_id} was moved to {complaint.department.name}."
+    return f"{complaint.tracking_id} is now {complaint.get_status_display()}."
+
+
+def done_html(request):
+    """The ✓ Done line, shown once (then removed from the session)."""
+    line = request.session.pop("assistant_done", "")
+    if not line:
+        return ""
+    reply = Reply()
+    reply.say(f"✓ Done: {line}")
+    reply.say("What next?")
+    reply.chips = role_chips(request.user)
+    return render_bot(request, reply)
 
 
 def fallback(user, reply):
@@ -378,7 +536,7 @@ def message_turn(request, state, text, reply):
     if state["asking"]:
         field = state["asking"]
         try:
-            fill(user, state, field, text)
+            fill_typed(user, state, field, text)
         except FieldError as error:
             reply.say(error.message)
             ask(user, state, field, reply, error.chips)
@@ -394,7 +552,7 @@ def message_turn(request, state, text, reply):
         parsed = llm.parse_message(user.role, text, {"intent": state["intent"]})
     if parsed is None:
         if tracking_id:
-            start(state, default_read_intent(user))
+            start(state, default_read_intent(user), reply)
             fill_given(user, state, {"tracking_id": tracking_id}, reply)
             advance(request, state, reply)
         else:
@@ -412,7 +570,7 @@ def message_turn(request, state, text, reply):
         else:
             fallback(user, reply)
         return
-    start(state, intent)
+    start(state, intent, reply)
     given = dict(parsed["fields"])
     if tracking_id:
         given["tracking_id"] = tracking_id  # the ID as typed wins over the model's copy
@@ -425,6 +583,7 @@ def chip_turn(request, state, chip, value, reply):
     user = request.user
     if chip == "cancel":
         clear_request(state)
+        request.session.pop("assistant_pending", None)
         reply.say("Cancelled. What next?")
         reply.chips = role_chips(user)
         return "Cancel"
@@ -440,29 +599,51 @@ def chip_turn(request, state, chip, value, reply):
         state["asking"] = ""
         advance(request, state, reply)
         return label
-    if chip not in ROLE_INTENTS[user.role]:
+    if chip in ("continue", "change") and state["intent"] == "new_complaint":
+        if chip == "change":  # ask category and location again; the duplicate check runs again
+            for field in ("category", "building", "room"):
+                state["fields"].pop(field, None)
+            advance(request, state, reply)
+            return "Change category or location"
+        if all(field in state["fields"] for field in REQUIRED["new_complaint"]):
+            complaint_card(request, state["fields"], reply)
+            return "Continue with a new complaint"
+    if chip not in ROLE_INTENTS[user.role] or chip in CHIP_ONLY:
         fallback(user, reply)
         return ""
-    start(state, chip)
+    start(state, chip, reply)
     label = chip_label(chip)
     if value and INTENT_FIELDS.get(chip):
         first = INTENT_FIELDS[chip][0]
         fill_given(user, state, {first: value}, reply)
         if first == "tracking_id":
             label = f"{label} {value}"
+        elif first in ("topic", "report"):
+            label = f"{label}: {choice_label(user, state, first, value)}"
     advance(request, state, reply)
     return label
+
+
+# Echo labels of intents that have no role chip (the page buttons' words).
+SHORT_LABELS = {
+    "withdraw": "Withdraw", "confirm": "Confirm fix", "reopen": "Reopen", "rate": "Rate",
+    "start_review": "Start review", "verify": "Verify", "reject": "Reject", "start_work": "Start work",
+    "resolve": "Mark resolved", "note": "Add note", "reassign": "Reassign", "suspend": "Suspend",
+    "reactivate": "Reactivate", "edit_user": "Edit a user", "explain": "Explain a rule",
+}
 
 
 def chip_label(intent):
     for label, chip in STUDENT_CHIPS + ADMIN_CHIPS + SUPER_ADMIN_CHIPS + SHARED_CHIPS:
         if chip == intent:
             return label
-    return INTENT_HELP[intent][0].upper() + INTENT_HELP[intent][1:]
+    return SHORT_LABELS.get(intent) or INTENT_HELP[intent][0].upper() + INTENT_HELP[intent][1:]
 
 
-def start(state, intent):
+def start(state, intent, reply=None):
     state.update(intent=intent, fields={}, asking="")
+    if reply is not None and intent in OPENERS:
+        reply.say(OPENERS[intent])
 
 
 def fill_given(user, state, given, reply):
@@ -559,6 +740,8 @@ def choices_for(user, state, field):
         return [("1", "Overdue only")]
     if field == "report":
         return REPORTS
+    if field == "topic":
+        return EXPLAIN_TOPICS
     if field == "role":
         return flat_choices(User.Role.choices)
     if field == "state":
@@ -606,6 +789,8 @@ def fill(user, state, field, raw):
     for value, label in extra_chips(state, field):  # a shortcut typed as its label, e.g. "No room"
         if raw.casefold() == label.casefold():
             raw = value
+    if field == "room" and raw.casefold() == "skip":
+        raw = ""
     if field == "tracking_id":
         fields[field] = check_tracking_id(user, intent, raw)
         return
@@ -632,6 +817,23 @@ def fill(user, state, field, raw):
         if field in form.errors:
             raise FieldError(" ".join(form.errors[field]))
     fields[field] = raw
+
+
+def fill_typed(user, state, field, text):
+    """A typed answer to the question asked. For a choice that matches no choice
+    exactly, the model is asked once with only that field and its choices
+    (parse_field(), docs/05 §8); its pick is checked again like a tapped chip.
+    Never a guess: anything else raises the first FieldError."""
+    try:
+        fill(user, state, field, text)
+    except FieldError:
+        choices = choices_for(user, state, field)
+        if not choices or not llm.llm_enabled() or match_choice(text, choices) is not None:
+            raise
+        picked = llm.parse_field(field, [label for _, label in choices], text)
+        if picked is None or match_choice(picked, choices) is None:
+            raise
+        fill(user, state, field, picked)
 
 
 def check_tracking_id(user, intent, raw):
@@ -728,7 +930,7 @@ QUESTIONS = {
     "tracking_id": "Which complaint? Type its tracking ID (for example UF-0003) or pick one.",
     "category": "Which category?",
     "building": "Which building?",
-    "room": "Which room? Type the room label (for example 512), or tap No room.",
+    "room": "Which room? You can skip this. Type the room label (for example 512) or tap No room.",
     "q": "What should I search for?",
     "person": "Which person? Type a name, student ID or email.",
     "report": "Which report?",
@@ -740,6 +942,7 @@ QUESTIONS = {
     "visibility": "Who should see the note?",
     "department": "Which department should it move to?",
     "stars": "How many stars? 1 = poor, 5 = excellent.",
+    "topic": "Which topic?",
 }
 QUESTION_FOR = {
     ("reopen", "reason"): "What is still wrong? The department sees this reason.",
@@ -788,9 +991,10 @@ def complaint_chips(user, intent):
 def finish(request, state, reply):
     """Every field is known: answer, link or card, then forget the request."""
     intent = state["intent"]
-    ANSWERS[intent](request, dict(state["fields"]), reply)
-    clear_request(state)
-    if not reply.chips:
+    keep = ANSWERS[intent](request, dict(state["fields"]), reply)
+    if not keep:
+        clear_request(state)
+    if not reply.chips and not reply.card:
         reply.chips = role_chips(request.user)
 
 
@@ -823,6 +1027,7 @@ def answer_help(request, fields, reply):
         if intent not in ("help", "support"):
             reply.say(f"• {INTENT_HELP[intent]}")
     reply.say("Type it in your own words, or tap a chip.")
+    reply.chips = [{"label": "Explain a rule", "chip": "explain", "value": ""}] + role_chips(request.user)
 
 
 def answer_profile(request, fields, reply):
@@ -838,6 +1043,14 @@ def answer_notifications(request, fields, reply):
     rows = [{"text": n.message, "url": n.link, "note": ("Unread · " if not n.is_read else "") + day(n.created_at)}
             for n in latest]
     reply.section("Latest", rows, user.notifications.count(), reverse("notifications:list"))
+    if unread:
+        reply.card = render_card(request, {
+            "title": "Mark all as read",
+            "lines": [f"{unread} unread notification{pluralize(unread)} will be marked as read."],
+            "url": reverse("notifications:mark_all_read"),
+            "button": "Mark all as read",
+        })
+        set_pending(request, "mark_all_read")
 
 
 def answer_track(request, fields, reply):
@@ -1069,27 +1282,271 @@ def answer_edit_user(request, fields, reply):
     reply.link(f"Edit {person.full_name}", reverse("console:user_edit", args=[person.pk]))
 
 
+# --- Confirm cards (docs/03 §8 items 5 and 6, docs/04 CH-01) ----------------------------
+# A card is the page's own form, pre-filled and editable, with {% csrf_token %} and
+# the same field names, posting to the existing URL. Nothing is saved until the
+# user presses its button; the view then runs exactly as for the page button.
+
+# Card headings and buttons that are not A-03 buttons (those come from allowed_actions()).
+CARD_TITLES = {
+    "withdraw": "Withdraw", "confirm": "Confirm fix", "reopen": "Reopen", "rate": "Rate",
+    "note": "Add note", "reassign": "Reassign",
+}
+CARD_BUTTONS = {  # the S-04 and A-03 button labels
+    "withdraw": "Withdraw complaint", "confirm": "Confirm fix", "reopen": "Reopen complaint",
+    "rate": "Submit rating", "note": "Add note", "reassign": "Reassign",
+}
+DANGER = {"withdraw", "reopen", "reject"}
+STUDENT_CARDS = {"withdraw", "confirm", "reopen", "rate"}
+
+
+def card_id():
+    """Field ids unique to this card, so they never clash with the page's own form
+    (the names, which the view reads, stay the same)."""
+    return f"chat{int(time.time() * 1000) % 10 ** 8}_%s"
+
+
+def render_card(request, card):
+    card.setdefault("button_class", "btn-primary")
+    return render_to_string("assistant/card.html", {"card": card}, request=request)
+
+
 def answer_new_complaint(request, fields, reply):
-    """Placeholder until Sprint 6 step 3 (confirm card with the duplicate check)."""
-    location = {"step": "check", "category": fields["category"], "building": fields["building"],
-                "room": fields["room"]}
-    reply.say("Next, check for similar issues and add the details on the New complaint page.")
-    reply.link("Continue on New complaint", url_with("student:complaint_new", location))
+    """The S-02 step 1 check, then the matches or the card (docs/03 §6, §8 item 6).
 
-
-def answer_card(request, fields, reply):
-    """Placeholder until Sprint 6 steps 3-5 (confirm cards): a link to the page."""
+    Returns True: the request is kept, so Continue and Change still know the location.
+    """
     user = request.user
-    complaint = current_complaint(user, fields)
-    if complaint is not None:
-        reply.say(f"You can do this on {complaint.tracking_id}'s page.")
-        reply.link(f"Open {complaint.tracking_id}", complaint_url(user, complaint))
+    location_form = LocationForm(fields)
+    if not location_form.is_valid():  # e.g. the category was switched off meanwhile
+        for field in ("category", "building", "room"):
+            fields.pop(field, None)
+        reply.say("Please choose the category and location again.")
+        reply.chip("New complaint", "new_complaint")
+        return False
+    location = location_form.cleaned_data
+    matches = Complaint.find_duplicates(location["category"], location["building"], location["room"])
+    if not matches:
+        complaint_card(request, fields, reply)
+        return True
+    supported = set(Support.objects.filter(student=user, complaint__in=matches).values_list("complaint_id", flat=True))
+    rows = []
+    for match in matches:  # the VR-01 limited summary, as on S-02
+        rows.append({
+            "complaint": match,
+            "own": match.reporter_id == user.pk,
+            "supported": match.pk in supported,
+            "url": reverse("student:complaint_detail", args=[match.tracking_id]),
+            "support_url": reverse("student:complaint_action", args=[match.tracking_id, "support"]),
+        })
+    reply.say(f"An open report already matches {location['category'].name} at this location. "
+              "If it's the same problem, tap Me too.")
+    reply.card = render_card(request, {"title": "Similar open complaints", "matches": rows})
+    set_pending(request, "support")
+    reply.chip("Continue with a new complaint", "continue")
+    reply.chip("Change category or location", "change")
+    reply.chip("Cancel", "cancel")
+    return True
+
+
+def complaint_card(request, fields, reply):
+    """S-02 step 2 as a card: location read-only (hidden inputs) with Change; title,
+    description and files on the card (VR-07, VR-08)."""
+    location = LocationForm(fields)
+    location.is_valid()
+    category = location.cleaned_data["category"]
+    form = ComplaintForm(initial={
+        "category": fields["category"], "building": fields["building"], "room": fields["room"],
+        "title": fields.get("title", ""),
+    }, auto_id=card_id())
+    if category.requires_attachment:
+        form.fields["attachments"].help_text += " This category needs at least one file."
+    place = f"{Complaint.Building(fields['building']).label} {fields['room']}".strip()
+    reply.say("Add the details and any files, then press Submit. Nothing is saved until then.")
+    reply.card = render_card(request, {
+        "title": "New complaint",
+        "url": reverse("student:complaint_new"),
+        "multipart": True,
+        "hidden": [form["category"], form["building"], form["room"]],
+        "readonly_label": "Category and location",
+        "readonly": f"{category.name} ({category.department.name}) · {place}",
+        "fields": [form["title"], form["description"], form["attachments"]],
+        "button": "Submit",
+    })
+    set_pending(request, "new_complaint")
+    reply.chips = [{"label": "Change category or location", "chip": "change", "value": ""}]
+
+
+def answer_complaint_card(intent, request, fields, reply):
+    """A card for one S-04 or A-03 action, or the page's hint when it is not available now."""
+    user = request.user
+    try:
+        complaint = get_complaint_for_user(user, fields["tracking_id"])
+    except Http404:
+        reply.say("I can't find that complaint.")
         return
-    if "person" in fields:
-        person = User.objects.get(pk=fields["person"])
-        reply.link(f"Open {person.full_name}", user_url(person))
+    tracking_id = complaint.tracking_id
+    hint = action_check(user, complaint, intent)  # checked again: it may have changed since
+    if hint:
+        reply.say(f"{tracking_id}: {hint}")
         return
-    reply.say("You can do this on the page.")
+    labels = {button["slug"]: button["label"] for button in complaint.allowed_actions(user)}
+    auto_id = card_id()
+    initial = {name: value for name, value in fields.items() if name != "tracking_id"}
+    lines = [f"{complaint.title} · {complaint.get_status_display()}"]
+    form = None
+    if intent == "reopen":
+        form = ReopenForm(initial=initial, auto_id=auto_id)
+        form.fields["reason"].help_text = f"Required. {complaint.department.name} sees this reason."
+        lines.append(f"You can reopen until {day(complaint.reopen_deadline)} (7 days after it was resolved).")
+    elif intent == "rate":
+        form = RateForm(initial=initial, auto_id=auto_id)
+        form.fields["stars"].help_text = "1 = poor, 5 = excellent. You can rate once."
+    elif intent == "reassign":
+        form = ReassignForm(complaint, initial=initial, auto_id=auto_id)
+    elif intent in ACTION_FORMS:
+        form = ACTION_FORMS[intent](initial=initial, auto_id=auto_id)
+    elif intent == "withdraw":
+        lines.append("Withdraw this complaint? This cannot be undone.")
+    url_name = "student:complaint_action" if intent in STUDENT_CARDS else "console:complaint_action"
+    reply.say("Check the card, then press its button. Nothing changes until you do.")
+    reply.card = render_card(request, {
+        "title": f"{CARD_TITLES.get(intent) or labels[intent]} {tracking_id}",
+        "lines": lines,
+        "url": reverse(url_name, args=[tracking_id, intent]),
+        "multipart": intent == "resolve",
+        "fields": list(form) if form is not None else [],
+        "button": CARD_BUTTONS.get(intent) or labels[intent],
+        "button_class": "btn-danger" if intent in DANGER else "btn-primary",
+    })
+    set_pending(request, intent, tracking_id)
+
+
+def answer_account_card(intent, request, fields, reply):
+    """Suspend or Reactivate as on A-05 and SA-03 (C-12, VR-11, VR-12). Never Delete."""
+    user = request.user
+    person = User.objects.get(pk=fields["person"])
+    hint = account_check(user, person, intent)
+    if hint:
+        reply.say(hint)
+        return
+    if intent == "suspend":
+        lines = ["They can no longer log in until the account is reactivated."]
+        button, button_class = "Suspend", ""
+    else:
+        lines = ["They can log in again."]
+        button, button_class = "Reactivate", "btn-primary"
+    reply.say("Check the card, then press its button. Nothing changes until you do.")
+    reply.card = render_card(request, {
+        "title": f"{button} {person.full_name}",
+        "lines": [" · ".join(filter(None, [person.get_role_display(), person.email, person.student_id]))] + lines,
+        "url": reverse("console:user_state", args=[person.pk, intent]),
+        "button": button,
+        "button_class": button_class,
+    })
+    set_pending(request, intent, person.pk)
+
+
+# --- Explain a rule (docs/05 §8): fixed texts worded from docs/02 and docs/03 ----------
+
+
+def list_link(user, params=None):
+    """S-03 for a student, A-02 for an admin, with `params`."""
+    return url_with("student:complaint_list" if user.is_student() else "console:queue", params)
+
+
+def explain_texts(user, topic):
+    """(lines, link label, link URL) for one topic. Never written by the model."""
+    status = Complaint.Status
+    mine = "Your complaints" if user.is_student() else "Open the queue"
+    if topic == "reopen_window":  # VR-06, D4, docs/03 §7
+        return ([
+            "After a complaint is marked Resolved, its reporter has 7 days to reopen it if the issue is not fixed.",
+            "After those 7 days Reopen is shown disabled with the date the window ended; Confirm fix stays available.",
+            "A reopened complaint goes back to its department and keeps its due date.",
+        ], "Resolved complaints", list_link(user, {"status": "resolved"}))
+    if topic == "who_sees":  # VR-01, VR-02
+        return ([
+            "A complaint in full (description, files and the reporter's name) is seen by its reporter, "
+            "the admins of its department and the Super Admin.",
+            "Students who support it with Me too see a limited view: title, category, department, location, "
+            "status, due date, students affected, date reported and the public timeline; never the description, "
+            "the reporter's name or the files.",
+            "Timeline entries name a role or a department, never a person, and internal notes are never shown "
+            "to students.",
+        ], mine, list_link(user))
+    if topic == "me_too":  # VR-09, docs/03 §6
+        lines = [
+            "Me too adds you as a supporter of an open complaint about the same issue: the same category, "
+            "building and room.",
+            "It adds one to “students affected”, and the complaint then appears under My complaints in the "
+            "limited view.",
+            "You can't support your own complaint or the same one twice, and only open complaints can be supported.",
+            "It is offered when you report a new complaint and a similar one is already open.",
+        ]
+        if user.is_student():
+            return lines, "Report a new complaint", reverse("student:complaint_new")
+        return lines, "Most supported on the dashboard", reverse("console:dashboard")
+    if topic == "overdue":  # docs/03 §5 is_overdue, §7, VR-05
+        return ([
+            "A complaint is overdue when its due date has passed and it is still Verified, In progress or Reopened.",
+            "The department sets the due date when it verifies the complaint; it must be later than that day.",
+            "A reopened complaint keeps its due date, so it shows as overdue until it is resolved again.",
+        ], "Overdue complaints" if not user.is_student() else mine,
+            list_link(user, {} if user.is_student() else {"overdue": "1"}))
+    if topic == "statuses":  # docs/03 §1, §2
+        path = [status.SUBMITTED, status.UNDER_REVIEW, status.VERIFIED, status.IN_PROGRESS, status.RESOLVED,
+                status.CLOSED]
+        opened = [status.SUBMITTED, status.UNDER_REVIEW, status.VERIFIED, status.IN_PROGRESS, status.REOPENED]
+        return ([
+            " → ".join(value.label for value in path) + ".",
+            f"Other ends: {status.REJECTED.label} (by the department, with a reason) and "
+            f"{status.WITHDRAWN.label} (by the reporter while still Submitted).",
+            f"{status.REOPENED.label}: the reporter says it isn't fixed, within 7 days of Resolved; work then "
+            "starts again.",
+            "Open statuses: " + ", ".join(value.label for value in opened) + ".",
+        ], mine, list_link(user))
+    if topic == "fix_time":  # VR-05, docs/02 §4 (SA-01)
+        lines = [
+            "There is no fixed time for every complaint. When a department verifies a complaint it sets a "
+            "priority and a due date later than that day.",
+            "The due date is shown on the complaint's page; if it passes before the complaint is resolved, "
+            "the complaint is overdue.",
+        ]
+        if user.is_super_admin():
+            lines.append("Reports show the average time from submitted to resolved, per department.")
+            return lines, "Open Reports", reverse("console:reports")
+        return lines, mine, list_link(user)
+    if topic == "admin_roles":  # docs/02 §2 permissions, VR-02, VR-12
+        lines = [
+            "Department admins work on their own department's complaints only: start review, verify with a "
+            "priority and due date, reject with a reason, start work, mark resolved with a note, add public or "
+            "internal notes, and view student records.",
+            "The Super Admin can do the same for every department, and can also reassign a complaint to another "
+            "department, see the reports, and add, edit, suspend, reactivate or delete user accounts.",
+            "Departments and categories are managed by the Super Admin in the Django admin.",
+        ]
+        if user.is_student():
+            return lines, "Your complaints", list_link(user)
+        return lines, "Open the dashboard", reverse("console:dashboard")
+    # chat_limits: docs/03 §8 item 7, docs/07 (Not in chat)
+    return ([
+        "In the chat you can do what your role can do on the pages. Answers come from the same lists and "
+        "reports, and every change is a card with the page's own form that you send yourself.",
+        "Not in the chat: deleting a user, adding or editing users, your profile and password, opening attached "
+        "files, the Django admin, and logging in or registering. I give you a link to those pages instead.",
+        "Never type a password in chat. What you type is sent to an AI service only to understand it; it never "
+        "sees complaint details or people's names.",
+    ], "Open your profile", reverse("accounts:profile"))
+
+
+def answer_explain(request, fields, reply):
+    lines, label, url = explain_texts(request.user, fields["topic"])
+    reply.section(dict(EXPLAIN_TOPICS)[fields["topic"]], [])
+    for line in lines:
+        reply.say(line)
+    reply.link(label, url)
+    reply.chips = [{"label": "Another topic", "chip": "explain", "value": ""}] + role_chips(request.user)
 
 
 ANSWERS = {
@@ -1108,6 +1565,9 @@ ANSWERS = {
     "create_user": answer_create_user,
     "edit_user": answer_edit_user,
     "new_complaint": answer_new_complaint,
+    "explain": answer_explain,
 }
-for _intent in COMPLAINT_CARDS | ACCOUNT_CARDS:
-    ANSWERS[_intent] = answer_card
+for _intent in COMPLAINT_CARDS - CHIP_ONLY:
+    ANSWERS[_intent] = partial(answer_complaint_card, _intent)
+for _intent in ACCOUNT_CARDS:
+    ANSWERS[_intent] = partial(answer_account_card, _intent)

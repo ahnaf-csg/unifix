@@ -476,6 +476,11 @@ body:has(> .chat-launcher) > .main { padding-bottom: 80px; }
 }
 .chat-chip:hover { background: var(--primary-soft); }
 .chat-card { margin-top: 8px; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--primary); border-radius: 8px; padding: 12px; }
+.chat-card h3 { margin-top: 0; }
+.chat-card .form-field { margin-bottom: 10px; }
+.chat-card input:not([type=radio]):not([type=checkbox]), .chat-card select, .chat-card textarea { width: 100%; }
+.chat-card li form, .chat-card li .btn { margin-top: 6px; }
+.chat-card .chat-chip { margin-left: 6px; }
 .chat-panel form { padding: 10px 14px 12px; border-top: 1px solid var(--border); }
 .chat-panel form > div { display: flex; gap: 8px; }
 .chat-panel form .form-help { margin-top: 6px; }
@@ -551,7 +556,10 @@ body:has(> .chat-launcher) > .main { padding-bottom: 80px; }
   .page-sub { margin-bottom: 16px; }
   .page-head { row-gap: 0; }
   .row > .card-stat { min-width: 140px; flex-basis: 140px; }
-  /* CH-01 (Sprint 6): the open panel takes the full width at the bottom of the screen. */
-  .chat-panel { left: 0; right: 0; bottom: 0; width: auto; max-height: 85vh; border-radius: 8px 8px 0 0; }
   .chat-launcher { right: 12px; bottom: 12px; }
+}
+@media (max-width: 639px) {
+  /* CH-01 (Sprint 6): on phones the open panel is a bottom sheet across the full width;
+     from 640 px up it stays the 380 px box at the bottom right (docs/04). */
+  .chat-panel { left: 0; right: 0; bottom: 0; width: auto; max-height: 85vh; border-radius: 8px 8px 0 0; }
 }

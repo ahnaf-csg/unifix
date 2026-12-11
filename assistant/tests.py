@@ -26,11 +26,12 @@ from accounts.permissions import own_and_supported, visible_complaints
 from complaints.management.commands.seed_demo import DEMO_PASSWORD
 from complaints.models import Category, Complaint, ComplaintUpdate
 from complaints.search import search_complaints
-from complaints.tests import TempMediaMixin
+from complaints.tests import TempMediaMixin, upload
 from console.reports import default_period, overdue
 from console.views import queue_rows, user_rows
 
 from . import llm
+from .intents import ROLE_INTENTS
 
 STUDENT = "rafiq.hasan@northsouth.edu"
 FAC_ADMIN = "fac.admin@northsouth.edu"
@@ -426,3 +427,316 @@ class FieldCheckTests(AssistantTestCase):
         self.assertTrue(self.post.called)
         self.assertIn("I didn't catch that. Pick one:", reply)
         self.assertIn("[Track a complaint|track=]", reply)
+
+
+# --- Sprint 6 steps 3-5: confirm cards and ✓ Done (TC-128 to TC-133) ----------------------
+
+
+def card_of(html):
+    """The confirm card in a reply: its form's action, enctype and fields {name: value}."""
+    card = html[html.index('<div class="chat-card">'):]
+    form = re.search(r'<form method="post" action="([^"]*)"([^>]*)>', card)
+    fields = {}
+    for tag in re.findall(r"<(?:input|textarea|select)[^>]*>", card):
+        name = re.search(r'name="([^"]*)"', tag)
+        if name and not ('type="radio"' in tag and "checked" not in tag):
+            value = re.search(r'value="([^"]*)"', tag)
+            fields[name.group(1)] = value.group(1) if value else ""
+    for name, text in re.findall(r'<textarea name="([^"]*)"[^>]*>\s*(.*?)</textarea>', card, re.S):
+        fields[name] = text.strip()
+    for name, options in re.findall(r'<select name="([^"]*)"[^>]*>(.*?)</select>', card, re.S):
+        chosen = re.search(r'<option value="([^"]*)" selected>', options)
+        fields[name] = chosen.group(1) if chosen else ""
+    for name in re.findall(r'<input type="radio" name="([^"]*)"', card):
+        fields.setdefault(name, "")
+    return {"action": form.group(1), "multipart": "multipart/form-data" in form.group(2), "fields": fields,
+            "hidden": set(re.findall(r'type="hidden" name="([^"]*)"', card)), "html": card}
+
+
+class StudentCardTests(AssistantTestCase):
+    def new_complaint(self, category, building, room):
+        self.chat(chip="new_complaint")
+        self.chat(chip="choose", value=str(Category.objects.get(name=category).pk))
+        self.chat(chip="choose", value=building)
+        return self.say(room, raw=True)
+
+    def test_tc128_new_complaint_with_and_without_matches(self):
+        self.login(STUDENT)
+        html = self.new_complaint("Air conditioning", "sac", "304")  # UF-0002, Rafiq's own
+        match = Complaint.objects.get(tracking_id="UF-0002")
+        self.assertIn("You reported this", html)
+        self.assertNotIn("Me too – this is my issue", html)
+        self.assertIn("[Continue with a new complaint|continue=]", text_of(html))
+        self.assertIn("[Change category or location|change=]", text_of(html))
+        html = self.new_complaint("Electrical", "nac", "301")  # UF-0007, which Rafiq supports
+        self.assertIn("You support this", html)
+
+        self.login("zubair.ahmed@northsouth.edu")
+        html = self.new_complaint("Air conditioning", "sac", "304")
+        self.assertIn(f'action="{reverse("student:complaint_action", args=["UF-0002", "support"])}"', html)
+        self.assertIn("Me too – this is my issue", html)
+        self.assertNotIn(match.description, html)  # VR-01 summary
+        self.assertNotIn(match.reporter.full_name, html)
+        card = card_of(self.html(chip="continue"))
+        self.assertEqual(card["action"], reverse("student:complaint_new"))
+        self.assertTrue(card["multipart"])
+        self.assertEqual(set(card["fields"]),
+                         {"csrfmiddlewaretoken", "category", "building", "room", "title", "description", "attachments"})
+        self.assertEqual(card["hidden"], {"csrfmiddlewaretoken", "category", "building", "room"})
+        self.assertIn("Air conditioning (Facilities Management) · SAC 304", card["html"])
+
+        html = self.new_complaint("Furniture", "library", "L9")  # no matches: straight to the card
+        card = card_of(html)
+        self.assertEqual(card["fields"]["room"], "L9")
+        self.assertNotIn("Similar open complaints", html)
+        reply = self.chat(chip="change")
+        self.assertIn("Which category?", reply)
+        self.assertNotIn("category", self.state()["fields"])
+
+    def test_tc129_student_cards_and_a_disabled_action(self):
+        self.login(STUDENT)
+        for intent, tracking_id in [("withdraw", "UF-0006"), ("confirm", "UF-0001")]:
+            card = card_of(self.html(chip=intent, value=tracking_id))
+            self.assertEqual(card["action"], reverse("student:complaint_action", args=[tracking_id, intent]))
+            self.assertEqual(set(card["fields"]), {"csrfmiddlewaretoken"})
+        self.chat(chip="reopen", value="UF-0001")
+        card = card_of(self.say("still no signal", raw=True))
+        self.assertEqual(card["action"], reverse("student:complaint_action", args=["UF-0001", "reopen"]))
+        self.assertEqual(card["fields"]["reason"], "still no signal")
+        self.assertEqual(set(card["fields"]), {"csrfmiddlewaretoken", "reason"})
+        self.assertIn("You can reopen until", card["html"])
+        self.chat(chip="rate", value="UF-0005")
+        card = card_of(self.html(chip="choose", value="4"))
+        self.assertEqual(card["action"], reverse("student:complaint_action", args=["UF-0005", "rate"]))
+        self.assertEqual(set(card["fields"]), {"csrfmiddlewaretoken", "stars", "comment"})
+        self.assertEqual(card["fields"]["stars"], "4")
+
+        html = self.html(chip="withdraw", value="UF-0003")  # Verified: the page's hint, no card
+        self.assertIn("UF-0003: Not available: complaint is Verified", text_of(html))
+        self.assertNotIn("chat-card", html)
+        self.login("sakib.hossain@northsouth.edu")  # UF-0015: resolved 14 days ago (D4)
+        self.assertIn("UF-0015: Reopen window ended", self.chat(chip="reopen", value="UF-0015"))
+
+    def test_tc116_mark_all_read_card_only_when_unread(self):
+        self.login(STUDENT)
+        card = card_of(self.html(chip="notifications"))
+        self.assertEqual(card["action"], reverse("notifications:mark_all_read"))
+        self.user.notifications.update(is_read=True)
+        self.assertNotIn("chat-card", self.html(chip="notifications"))
+
+
+class AdminCardTests(AssistantTestCase):
+    def test_tc130_admin_cards_and_another_department(self):
+        self.login(IT_ADMIN)
+        card = card_of(self.html(chip="start_review", value="UF-0006"))
+        self.assertEqual(card["action"], reverse("console:complaint_action", args=["UF-0006", "start_review"]))
+        self.assertEqual(set(card["fields"]), {"csrfmiddlewaretoken"})
+        self.chat(chip="verify", value="UF-0012")
+        self.chat(chip="choose", value="high")
+        due = (timezone.localdate() + timedelta(days=3)).isoformat()
+        card = card_of(self.html(chip="choose", value=due))
+        self.assertEqual(card["action"], reverse("console:complaint_action", args=["UF-0012", "verify"]))
+        self.assertEqual(card["fields"], {"csrfmiddlewaretoken": card["fields"]["csrfmiddlewaretoken"],
+                                          "priority": "high", "due_date": due})
+        self.chat(chip="reject", value="UF-0012")
+        self.chat(message="Other")
+        card = card_of(self.say("not an IT issue", raw=True))
+        self.assertEqual((card["fields"]["reason"], card["fields"]["details"]), ("other", "not an IT issue"))
+        self.assertIn("btn-danger", card["html"])
+
+        self.login(FAC_ADMIN)
+        card = card_of(self.html(chip="start_work", value="UF-0003"))
+        self.assertEqual(set(card["fields"]), {"csrfmiddlewaretoken", "note"})
+        self.chat(chip="resolve", value="UF-0002")
+        card = card_of(self.say("Pipe replaced", raw=True))
+        self.assertTrue(card["multipart"])
+        self.assertEqual(set(card["fields"]), {"csrfmiddlewaretoken", "note", "proof_file"})
+        self.chat(chip="note", value="UF-0003")
+        self.chat(message="Parts ordered")
+        card = card_of(self.html(chip="choose", value="internal"))
+        self.assertEqual(card["action"], reverse("console:complaint_action", args=["UF-0003", "note"]))
+        self.assertEqual((card["fields"]["note"], card["fields"]["visibility"]), ("Parts ordered", "internal"))
+        for intent in ["verify", "reject", "start_review"]:  # IT Services: another department (VR-02)
+            html = self.html(chip=intent, value="UF-0012")
+            self.assertIn("I can't find that complaint.", text_of(html))
+            self.assertNotIn("chat-card", html)
+
+    def test_tc131_super_admin_cards_own_account_and_no_delete(self):
+        self.login(SUPER_ADMIN)
+        self.chat(chip="reassign", value="UF-0012")
+        self.chat(message="Facilities Management")
+        card = card_of(self.say("Projector belongs to Facilities", raw=True))
+        self.assertEqual(card["action"], reverse("console:complaint_action", args=["UF-0012", "reassign"]))
+        self.assertEqual(set(card["fields"]), {"csrfmiddlewaretoken", "department", "reason"})
+        priya = User.objects.get(email="priya.saha@northsouth.edu")
+        arif = User.objects.get(email="arif.mahmud@northsouth.edu")
+        self.chat(chip="suspend")
+        card = card_of(self.say("priya", raw=True))
+        self.assertEqual(card["action"], reverse("console:user_state", args=[priya.pk, "suspend"]))
+        self.chat(chip="reactivate")
+        card = card_of(self.say("arif", raw=True))
+        self.assertEqual(card["action"], reverse("console:user_state", args=[arif.pk, "reactivate"]))
+        self.chat(chip="suspend")
+        html = self.say("Tanvir", raw=True)  # their own account (VR-12)
+        self.assertIn("You can't change your own account here.", text_of(html))
+        self.assertNotIn("chat-card", html)
+        self.chat(chip="reactivate")
+        self.assertIn("Priya Saha's account is Active.", self.say("priya"))
+        for intents in ROLE_INTENTS.values():
+            self.assertFalse([intent for intent in intents if "delete" in intent])
+        self.assertIn("I didn't catch that.", self.chat(chip="delete", value=str(priya.pk)))
+
+        self.login(FAC_ADMIN)
+        reply = self.say("move UF-0003 to Security", {"intent": "reassign", "fields": {"tracking_id": "UF-0003"}})
+        self.assertIn("That isn't something you can do here.", reply)
+        self.assertIn("I didn't catch that.", self.chat(chip="reassign", value="UF-0003"))
+
+
+class CardPostTests(AssistantTestCase):
+    """The cards' forms posted as the browser would: the same effects as the page buttons."""
+
+    def post_card(self, html, **values):
+        card = card_of(html)
+        data = {name: value for name, value in {**card["fields"], **values}.items()
+                if value != "" or name not in ("attachments", "proof_file")}  # no file chosen: none sent
+        return self.client.post(card["action"], data)
+
+    def test_tc132_posting_cards_does_what_the_page_does(self):
+        self.login(STUDENT)
+        response = self.post_card(self.html(chip="withdraw", value="UF-0006"))
+        self.assertRedirects(response, reverse("student:complaint_detail", args=["UF-0006"]))
+        self.assertEqual(Complaint.objects.get(tracking_id="UF-0006").status, Complaint.Status.WITHDRAWN)
+        self.assertTrue(ComplaintUpdate.objects.filter(complaint__tracking_id="UF-0006", actor=self.user,
+                                                       action="withdraw").exists())
+        self.chat(chip="rate", value="UF-0005")
+        self.post_card(self.html(chip="choose", value="4"), comment="Quick fix")
+        rating = Complaint.objects.get(tracking_id="UF-0005").rating
+        self.assertEqual((rating.stars, rating.comment), (4, "Quick fix"))
+        self.chat(chip="new_complaint")
+        self.chat(chip="choose", value=str(Category.objects.get(name="Furniture").pk))
+        self.chat(chip="choose", value="library")
+        response = self.post_card(self.say("L9", raw=True), title="Wobbly table", description="Leg is loose.",
+                                  attachments=upload("table.png"))  # Furniture needs a file (VR-08)
+        complaint = Complaint.objects.get(title="Wobbly table")
+        self.assertRedirects(response, reverse("student:complaint_detail", args=[complaint.tracking_id]))
+        self.assertEqual((complaint.building, complaint.room, complaint.reporter), ("library", "L9", self.user))
+        self.assertTrue(complaint.updates.filter(action="submitted", actor=self.user).exists())
+
+        self.login("zubair.ahmed@northsouth.edu")  # Me too from the matches
+        self.chat(chip="new_complaint")
+        self.chat(chip="choose", value=str(Category.objects.get(name="Air conditioning").pk))
+        self.chat(chip="choose", value="sac")
+        html = self.say("304", raw=True)
+        support_url = re.search(r'action="([^"]*/support/)"', html).group(1)
+        self.client.post(support_url)
+        self.assertTrue(Complaint.objects.get(tracking_id="UF-0002").supports.filter(student=self.user).exists())
+        self.assertIn("✓ Done: You now support UF-0002.", self.chat(open=True))
+
+        self.login(IT_ADMIN)
+        self.chat(chip="verify", value="UF-0012")
+        self.chat(chip="choose", value="high")
+        due = timezone.localdate() + timedelta(days=3)
+        self.post_card(self.html(chip="choose", value=due.isoformat()))
+        complaint = Complaint.objects.get(tracking_id="UF-0012")
+        self.assertEqual((complaint.status, complaint.priority, complaint.due_date), ("verified", "high", due))
+        self.assertTrue(complaint.updates.filter(action="verify", actor=self.user).exists())
+
+        self.login(SUPER_ADMIN)
+        self.chat(chip="suspend")
+        self.post_card(self.say("priya", raw=True))
+        self.assertEqual(User.objects.get(email="priya.saha@northsouth.edu").account_state, "suspended")
+        self.assertIn("✓ Done: Priya Saha's account was suspended.", self.chat(open=True))
+
+
+class DoneLineTests(AssistantTestCase):
+    def test_tc133_done_once_not_after_a_failed_post_and_gone_at_logout(self):
+        self.login(IT_ADMIN)
+        self.chat(chip="verify", value="UF-0012")
+        self.chat(chip="choose", value="high")
+        card = card_of(self.html(chip="choose", value=(timezone.localdate() + timedelta(days=3)).isoformat()))
+        self.assertEqual(self.client.session["assistant_pending"]["intent"], "verify")
+
+        # A failed post (a past due date, VR-05): no ✓ Done, and the card is shown again.
+        data = {**card["fields"], "due_date": (timezone.localdate() - timedelta(days=1)).isoformat()}
+        self.assertEqual(self.client.post(card["action"], data).status_code, 400)
+        opened = self.html(open=True)
+        self.assertNotIn("✓ Done", opened)
+        self.assertIn('<div class="chat-card">', opened)
+
+        self.client.post(card["action"], card["fields"])
+        self.assertIn("✓ Done: UF-0012 is now Verified.", self.chat(open=True))
+        self.assertNotIn("assistant_pending", self.client.session)
+        again = self.html(open=True)
+        self.assertNotIn("✓ Done", again)
+        self.assertNotIn('<div class="chat-card">', again)  # the old card is replayed without its form
+
+        self.chat(chip="note", value="UF-0012")
+        self.chat(message="Checking the remote")
+        self.html(chip="choose", value="public")
+        self.assertIn("assistant_pending", self.client.session)
+        self.client.post(reverse("accounts:logout"))
+        self.client.force_login(self.user)
+        session = self.client.session
+        for key in ["assistant_state", "assistant_pending", "assistant_done"]:
+            self.assertNotIn(key, session)
+        self.assertIn("What can I help you with?", self.chat(open=True))
+
+
+# --- Additions after the halfway checkpoint (TC-134, TC-135) ----------------------------
+
+
+class WaitingChoiceTests(AssistantTestCase):
+    def test_tc134_one_field_only_model_call_for_a_waiting_choice(self):
+        self.login(IT_ADMIN)
+        self.chat(chip="verify", value="UF-0012")
+        with mock.patch("assistant.llm.parse_field") as parse_field:
+            reply = self.chat(message="pretty urgent")  # model off: no call
+        parse_field.assert_not_called()
+        self.assertIn("“pretty urgent” is not one of the choices.", reply)
+        with override_settings(**LLM_ON):
+            with mock.patch("assistant.llm.parse_field", return_value="Critical") as parse_field:
+                reply = self.chat(message="pretty urgent")
+            parse_field.assert_called_once_with("priority", ["Low", "Medium", "High"], "pretty urgent")
+            self.assertIn("Which priority?", reply)
+            self.assertIn("[High|choose=high]", reply)
+            with mock.patch("assistant.llm.parse_field", return_value=None):
+                self.assertIn("Which priority?", self.chat(message="pretty urgent"))
+            with mock.patch("assistant.llm.parse_field", return_value="High"):
+                reply = self.chat(message="pretty urgent")
+        self.assertEqual(self.state()["fields"]["priority"], "high")
+        self.assertIn("Due by when?", reply)
+
+        # What the model sees for one field: the field, its choices and the text only.
+        self.post.side_effect = None
+        self.post.return_value = model_reply('{"value": "High"}')
+        with override_settings(**LLM_ON):
+            self.assertEqual(llm.parse_field("priority", ["Low", "Medium", "High"], "asap"), "High")
+            body = self.post.call_args.kwargs["json"]
+            self.assertEqual(body["messages"][1]["content"], "asap")
+            self.assertIn("Choices: Low | Medium | High", body["messages"][0]["content"])
+            self.assertNotIn("Intents", body["messages"][0]["content"])
+            self.post.return_value = model_reply('{"value": ""}')
+            self.assertIsNone(llm.parse_field("priority", ["Low", "Medium", "High"], "dunno"))
+
+
+class ExplainTests(AssistantTestCase):
+    def test_tc135_explain_topics_scripted(self):
+        self.login(STUDENT)
+        self.assertIn("[Explain a rule|explain=]", self.chat(chip="help"))
+        reply = self.chat(chip="explain", value="reopen_window")
+        self.assertIn("has 7 days to reopen it", reply)
+        self.assertIn("Confirm fix stays available", reply)
+        reply = self.say("when can I reopen?", {"intent": "explain", "fields": {"topic": "Reopen window"}})
+        self.assertIn("has 7 days to reopen it", reply)
+        reply = self.say("explain parking", {"intent": "explain", "fields": {"topic": "Parking rules"}})
+        self.assertIn("“Parking rules” is not one of the choices.", reply)
+        self.assertIn("Which topic?", reply)
+        self.assertIn("[What Me too does|choose=me_too]", reply)
+        self.assertIn("Submitted → Under review → Verified → In progress → Resolved → Closed.",
+                      self.chat(chip="explain", value="statuses"))
+        reports = reverse("console:reports")
+        for email, has_link in [(STUDENT, False), (FAC_ADMIN, False), (SUPER_ADMIN, True)]:
+            self.login(email)
+            html = self.html(chip="explain", value="fix_time")
+            self.assertEqual(f'href="{reports}"' in html, has_link)
+            self.assertIn("There is no fixed time for every complaint.", text_of(html))
