@@ -234,7 +234,7 @@ Every chat test runs without the network: a base class sets `LLM_API_KEY` empty 
 | TC-133 | `assistant/tests.py` | ✓ Done after a card post; after a failed post; logout | Shown once, then gone; not shown; session keys gone |
 | TC-134 | `assistant/tests.py` | A waiting choice typed loosely, model on (patched) and off | One `parse_field()` call with only the field and its choices; a valid answer fills the field, an invalid or empty one asks again with chips; with the model off no call |
 | TC-135 | `assistant/tests.py` | explain: a topic picked (chip or model), an unknown topic, fix_time per role | The fixed text and link; the topics as chips; the SA-01 link for the Super Admin only |
-| TC-136 | `assistant/tests.py` | A student types "verify UF-0006" with the model faked to answer `none`; an unrelated message answered `none`; the system prompt (I-116) | "That isn't something you can do here." with the chips, no card, no "confirm" opener; the chips fallback; the prompt tells the model to answer `none` |
+| TC-136 | `assistant/tests.py` | A student types "verify UF-0006" with the model faked to answer `none`; "verify UF-0006 with high priority" faked as `confirm`; "please confirm the fix, I verified it works" faked as `confirm`; an unrelated message answered `none`; the system prompt (I-116) | "That isn't something you can do here." with the chips, no card, no "confirm" opener (both verify messages); the normal Confirm fix card; the chips fallback; the prompt tells the model to answer `none` |
 
 ## 4. Manual Checklist (each sprint)
 
