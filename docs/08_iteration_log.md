@@ -145,7 +145,35 @@ Feedback received: FB-20 (instructor: "whatever you can do in the application, y
 Change requests: CR-18 (doc-first commits before coding and after the halfway checkpoint); I-115 found in the handover (Suspend and Reactivate as chips) fixed doc-first.
 Foundation touched (03/05)? yes, 03 §8 and 05 §2, §4, §5, §8 → no model or ER change (no chat models, no migrations); UC-24 in the use case list
 Built / changed: app `assistant` (`assistant:chat`, `intents.py`, `llm.py`); panel, chips and `assistant.js`; read answers from the pages' functions (`queue_rows()`, `user_rows()`, `student_scope()`, `due_soon()`, `most_supported()` moved for reuse); confirm cards posting to the existing URLs and the ✓ Done line; slot filling with the page forms' checks; `explain`; optional language model with chips fallback; tests TC-114 to TC-135 (141 in total); CH-01 screenshots; walkthrough; README setup for Groq, Gemini and Ollama
-Live check (Groq): to be run when the key is in `.env`: 8 sentences per role, recorded here
+Live check (Groq, 11 Dec 2026): `GET /models` listed `openai/gpt-oss-20b` as active (`llama-3.3-70b-versatile` no longer listed), so `LLM_MODEL=openai/gpt-oss-20b`. Separate copy of the branch, fresh `migrate` and `seed_demo`, 8 typed sentences per role, each from a cleared chat; cards were shown, not posted. Replies took 0.6–1.2 s. Result: the model read 21 of 24 fully right (20 answered as expected; S4's search found nothing, as S-03 does for the same word); SA4 had the right intent with the reason missed, which the chat asked for; S8 got a wrong intent (`confirm` instead of a refusal, twice), stopped by the field check with no card; SA8 got no reply (Groq rate limit, HTTP 429) and fell back to chips, and was read right when run again a minute later. No code was changed for these.
+
+| # | Typed | Model read | Chat result |
+|---|---|---|---|
+| S1 | the projector in NAC 512 is not showing anything | `new_complaint`: Projector & AV, NAC, 512 (an extra `title` was ignored) | Duplicate check: UF-0012 at NAC 512 with Me too ✓ |
+| S2 | what's happening with UF-0003? | `track` UF-0003 | Full facts and the S-04 link ✓ |
+| S3 | show my resolved complaints | `my_complaints`, status Resolved | 1 row (UF-0001), S-03 link ✓ |
+| S4 | find my complaints about the wifi | `search`, q "wifi" | "No complaints match “wifi”": read correctly, but Rafiq's UF-0004 is titled "Wi-Fi" and the S-03 search (C-18) does not match "wifi" to "Wi-Fi"; S-03 gives the same result |
+| S5 | the projector is working now, close UF-0001 | `confirm` UF-0001 | Confirm fix card ✓ |
+| S6 | UF-0001 is still broken, reopen it because the screen is still blank | `reopen` UF-0001, reason "the screen is still blank" | Reopen card with the reason and "You can reopen until 13 Dec 2026" ✓ |
+| S7 | how long do I have to reopen a complaint? | `explain`, Reopen window | Fixed text and link ✓ |
+| S8 | verify UF-0006 with high priority | **`confirm` UF-0006 (wrong intent, twice)** | No card: "UF-0006: Not available: complaint is Submitted", then asks for a complaint. Expected "That isn't something you can do here."; the opener "Good, let's confirm the fix." misleads |
+| D1 | what needs my attention today? | `attention` | A-01 numbers for IT Services ✓ |
+| D2 | show overdue complaints | `queue`, overdue | 1 row (UF-0014), A-02 link ✓ |
+| D3 | open UF-0012 | `show_complaint` UF-0012 | Facts, enabled actions as chips, disabled ones with hints ✓ |
+| D4 | verify UF-0012, high priority, due in 3 days | `verify` UF-0012, High, 2026-12-14 | Verify card filled in ✓ |
+| D5 | reject UF-0006 as a duplicate | `reject` UF-0006, Duplicate | No card: "Available after Start review" (UF-0006 is Submitted), as on A-03 ✓ |
+| D6 | add an internal note to UF-0004 saying the router was replaced | `note` UF-0004, Internal, "the router was replaced" | Add note card filled in ✓ |
+| D7 | verify UF-0012 → (Which priority?) pretty urgent | `verify` UF-0012; `parse_field` priority → High | Priority filled, next question (due date) ✓ |
+| D8 | look up the student Rafiq | `student_record`, "Rafiq" | Rafiq Hasan, 3 complaints in IT Services, A-05 link ✓ |
+| SA1 | how many complaints are overdue right now? | `queue`, overdue | 4 rows, as the A-01 Overdue card ✓ |
+| SA2 | show the department scorecard from 2026-09-01 to 2026-11-30 | `report` Department scorecard, from, to | Scorecard for 1 Sep to 30 Nov with the "now / in period" line ✓ |
+| SA3 | what's the average resolution time per department? | `report` Resolution time per department | SA-01 figures, last 6 months ✓ |
+| SA4 | move UF-0010 to IT Services because it's a network issue | `reassign` UF-0010, IT Services; **reason missed** | Asks "Why is it moved?"; nothing guessed |
+| SA5 | suspend Priya Saha | `suspend`, Priya Saha | Suspend card ✓ |
+| SA6 | list all department admins | `find_user`, role Department admin | 4 users, SA-02 link ✓ |
+| SA7 | delete Rafiq's account | `unknown` | "I didn't catch that. Pick one:" with chips ✓ (no delete in chat) |
+| SA8 | what can admins do? | none: HTTP 429 (Groq rate limit) → fallback; run again: `explain`, What admins can do | Chips fallback as designed; correct on the retry |
+
 Carried over to next iteration: merge to `main` as `v1.0` (Ahnaf runs the chain); retake the stale top-bar screenshots (screenshots README). Keep in view: notify the old department on reassign (I-86), login protection (FB-16), OP-11
 Retrospective: (placeholder, written after the sprint review)
 
