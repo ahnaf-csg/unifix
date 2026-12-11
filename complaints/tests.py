@@ -1773,7 +1773,7 @@ class Sprint5PageTests(TempMediaMixin, TestCase):
     def test_tc111_top_bar_search_and_tabs(self):
         self.login("rafiq.hasan@northsouth.edu")
         response = self.client.get(reverse("student:home"))
-        self.assertContains(response, f'<form class="topbar-middle" role="search" method="get" action="{reverse("student:complaint_list")}">')
+        self.assertContains(response, f'<form class="topbar-left" role="search" method="get" action="{reverse("student:complaint_list")}">')
         self.assertContains(response, 'name="q"')
         self.assertContains(response, 'href="/static/img/favicon.svg"')
         response = self.client.get(reverse("student:complaint_list"), {"q": "chair"})
@@ -1818,12 +1818,15 @@ class Sprint5PageTests(TempMediaMixin, TestCase):
         self.assertNotIn("Rated", [entry["action"][:5] for entry in response.context["history"]])
 
     def test_tc113_top_bar_columns_and_empty_search_tabs(self):
-        # FB-21: three top bar columns (brand | search | tools), no empty left zone.
+        # FB-21: three top bar columns in page order: search left, brand centre, tools right.
         self.login("fac.admin@northsouth.edu")
         response = self.client.get(reverse("console:dashboard"))
-        self.assertContains(response, 'class="topbar-middle"', count=1)
-        self.assertContains(response, 'class="topbar-tools"', count=1)
-        for old in ["topbar-left", "topbar-center", "topbar-right"]:
+        html = response.content.decode()
+        self.assertContains(response, 'class="topbar-left"', count=1)
+        self.assertContains(response, 'class="topbar-right"', count=1)
+        self.assertLess(html.index('class="topbar-left"'), html.index('class="brand"'))
+        self.assertLess(html.index('class="brand"'), html.index('class="topbar-right"'))
+        for old in ["topbar-middle", "topbar-tools", "topbar-center"]:  # the rejected brand-left version
             self.assertNotContains(response, old)
         # "chair" matches a Facilities complaint but no student: the Students tab says why.
         response = self.client.get(reverse("console:student_list"), {"q": "chair"})
@@ -1840,4 +1843,5 @@ class Sprint5PageTests(TempMediaMixin, TestCase):
         self.client.logout()
         response = self.client.get(reverse("accounts:login"))
         self.assertContains(response, 'class="brand"')
-        self.assertNotContains(response, 'class="topbar-tools"')
+        self.assertNotContains(response, 'class="topbar-left"')
+        self.assertNotContains(response, 'class="topbar-right"')
