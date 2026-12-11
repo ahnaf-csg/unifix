@@ -16,6 +16,9 @@ from today, so overdue examples stay overdue.
 Sprint 4 (CR-16) moves that timeline TIMELINE_OFFSET_DAYS further back and then
 adds the four steps the final mockups rely on, on the day the command runs
 (docs/mockups/final/README.md).
+
+Sprint 5 (CR-17) adds UF-0015, a Resolved complaint already past its reopen
+window (D4), and keeps Arif suspended across runs so his suspended_at stays.
 """
 
 import struct
@@ -61,6 +64,10 @@ DEPARTMENTS = [
 ]
 
 SUPER_ADMIN = ("superadmin@northsouth.edu", "Tanvir Ahmed")
+
+# Suspended by the Sprint 4 additions and left as he is on later runs, so his
+# suspended_at does not change (Sprint 5, docs/05 §7).
+STAYS_SUSPENDED = "arif.mahmud@northsouth.edu"
 
 # (department code, email, full name)
 DEPT_ADMINS = [
@@ -242,6 +249,22 @@ COMPLAINTS = [
             ("start_work", 2, "admin", "", {}),
         ],
     },
+    # Sprint 5 (CR-17, D4): UF-0015, Resolved and already past its 7-day reopen window
+    # (resolved 14 days before the seed day), so S-01 and S-04 show Confirm fix with a
+    # disabled Reopen ("Reopen window ended <date>") without a shell. Housekeeping, so the
+    # Facilities and Rafiq pages of the mockups stay unchanged.
+    {
+        "reporter": "sakib.hossain", "category": "Waste & bins", "building": "library", "room": "Entrance",
+        "title": "Overflowing bin at the library entrance",
+        "description": "The large bin at the library entrance is full by midday and litter spreads onto the steps.",
+        "submitted": 16, "files": [],
+        "steps": [
+            ("start_review", 15.8, "admin", "", {}),
+            ("verify", 15.5, "admin", "", {"priority": "low", "due": -10}),
+            ("start_work", 15, "admin", "", {}),
+            ("resolve", 10, "admin", "A second bin was added and collection moved to 11:00.", {}),
+        ],
+    },
 ]
 
 
@@ -327,16 +350,21 @@ class Command(BaseCommand):
         ))
 
     def make_user(self, email, full_name, role, department=None, student_id=None):
-        user, _ = User.objects.update_or_create(
-            email=email,
-            defaults={
-                "full_name": full_name,
-                "role": role,
-                "department": department,
-                "student_id": student_id,
-                "account_state": User.AccountState.ACTIVE,
-            },
-        )
+        """Create or reset a demo account: active, no suspended_at (Sprint 5), except
+        STAYS_SUSPENDED while he is suspended, who keeps his state and date."""
+        defaults = {
+            "full_name": full_name,
+            "role": role,
+            "department": department,
+            "student_id": student_id,
+            "account_state": User.AccountState.ACTIVE,
+            "suspended_at": None,
+        }
+        if email == STAYS_SUSPENDED and User.objects.filter(
+            email=email, account_state=User.AccountState.SUSPENDED
+        ).exists():
+            del defaults["account_state"], defaults["suspended_at"]
+        user, _ = User.objects.update_or_create(email=email, defaults=defaults)
         user.set_password(DEMO_PASSWORD)
         user.save()
         return user
@@ -434,11 +462,12 @@ class Command(BaseCommand):
                 socket.rate(socket.reporter, 4, "Fixed the same day. Thank you.")
             added += 1
 
-        # 3. Arif Mahmud is suspended. make_user() resets demo accounts to active
-        # on every run, so this runs every time and only restores the same state.
-        arif = User.objects.get(email="arif.mahmud@northsouth.edu")
+        # 3. Arif Mahmud is suspended (suspended_at = 25 minutes ago). make_user() leaves
+        # him suspended on later runs, so this runs once and his date stays (Sprint 5).
+        arif = User.objects.get(email=STAYS_SUSPENDED)
         if arif.account_state == User.AccountState.ACTIVE:
-            arif.suspend()
+            with clock_at(now - timedelta(minutes=25)):
+                arif.suspend()
 
         # 1. UF-0003 (Broken chair armrest): verified by the Facilities admin,
         # Medium, due today + 2. Rafiq has read his older notifications first,
