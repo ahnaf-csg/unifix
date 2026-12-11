@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+{# SA-01 Reports (C-14, Sprint 5, CR-17): Super Admin only. Every figure is defined in docs/02 §4 #}
+{# and calculated in console/reports.py. Each card caption says "now" (ignores the dates) or #}
+{# "in period" (uses From and To). Charts are plain CSS, no JavaScript. #}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Reports</h1>
+    <p class="page-sub">All departments · {{ start|date:"j M Y" }} to {{ end|date:"j M Y" }}</p>
+  </div>
+</div>
+
+{% if period_errors %}
+  {% for error in period_errors %}<div class="alert-error" role="alert">{{ error }} Showing the last 6 months.</div>{% endfor %}
+{% endif %}
+<form class="filters" method="get">
+  <div class="form-field">
+    <label for="filter-from">From</label>
+    <input id="filter-from" type="date" name="from" value="{{ start|date:'Y-m-d' }}" required>
+  </div>
+  <div class="form-field">
+    <label for="filter-to">To</label>
+    <input id="filter-to" type="date" name="to" value="{{ end|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" required>
+  </div>
+  <div class="filters-buttons">
+    <button class="btn btn-primary" type="submit">Apply</button>
+    <a href="{% url 'console:reports' %}">Last 6 months</a>
+  </div>
+</form>
+
+<div class="row">
+  <a class="card card-stat card-link" href="{% url 'console:queue' %}">
+    <div class="stat-label">Total open</div>
+    <div class="stat-value">{{ cards.open }}</div>
+    <div class="stat-note">now · across {{ cards.open_departments }} department{{ cards.open_departments|pluralize }}</div>
+  </a>
+  <a class="card card-stat card-link" href="{% url 'console:queue' %}?overdue=1">
+    <div class="stat-label">Overdue</div>
+    <div class="stat-value">{{ cards.overdue }}</div>
+    <div class="stat-note">now · past the due date</div>
+  </a>
+  <div class="card card-stat">
+    <div class="stat-label">Average resolution time</div>
+    <div class="stat-value">{% if cards.resolution_days is not None %}{{ cards.resolution_days|floatformat:1 }} days{% else %}–{% endif %}</div>
+    <div class="stat-note">{{ cards.resolved }} resolved in period</div>
+  </div>
+  <div class="card card-stat">
+    <div class="stat-label">Average rating</div>
+    <div class="stat-value">{% if cards.rating is not None %}{{ cards.rating|floatformat:1 }}{% else %}–{% endif %}</div>
+    <div class="stat-note">{{ cards.ratings }} rating{{ cards.ratings|pluralize }} in period</div>
+  </div>
+  <a class="card card-stat card-link" href="{% url 'console:user_list' %}?role=student&amp;state=active">
+    <div class="stat-label">Active students</div>
+    <div class="stat-value">{{ cards.active_students }}</div>
+    <div class="stat-note">now · {{ cards.suspended_students }} suspended</div>
+  </a>
+</div>
+
+<div class="card section">
+  <h2>Department scorecard</h2>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Department</th><th>Open</th><th>Overdue</th><th>Avg days to resolve</th><th>Avg rating</th><th>Reopened</th></tr></thead>
+      <tbody>
+        {% for row in scorecard %}
+          <tr>
+            <td>{{ row.department.name }}</td>
+            <td>{{ row.open }}</td>
+            <td>{{ row.overdue }}</td>
+            <td>{% if row.resolution_days is not None %}{{ row.resolution_days|floatformat:1 }}{% else %}–{% endif %}</td>
+            <td>{% if row.rating is not None %}{{ row.rating|floatformat:1 }}{% else %}–{% endif %}</td>
+            <td>{{ row.reopened }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="form-help">Open and Overdue: now. Avg days to resolve, Avg rating and Reopened: in period.</p>
+</div>
+
+<div class="row section">
+  <div class="card card-wide">
+    <h2>Hotspot locations</h2>
+    {% if hotspots %}
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Location</th><th>Complaints</th><th>Top category</th><th>Last reported</th></tr></thead>
+          <tbody>
+            {% for row in hotspots %}
+              <tr><td>{{ row.location }}</td><td>{{ row.complaints }}</td><td>{{ row.top_category }}</td><td>{{ row.last_reported|date:"j M" }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted">No complaints were submitted in this period.</p>
+    {% endif %}
+    <p class="form-help">Complaints submitted in the period, by building and room; top 5.</p>
+  </div>
+  <div class="card">
+    <h2>Recently suspended users</h2>
+    <p class="text-muted">Currently suspended · not filtered by date</p>
+    {% if suspended %}
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Name</th><th>Student ID</th><th>Complaints</th></tr></thead>
+          <tbody>
+            {% for row in suspended %}
+              <tr>
+                {% if row.user.is_student %}
+                  <td><a href="{% url 'console:student_detail' row.user.pk %}">{{ row.user.full_name }}</a></td>
+                  <td class="text-mono">{{ row.user.student_id }}</td>
+                  <td>{{ row.complaints }}</td>
+                {% else %}
+                  <td><a href="{% url 'console:user_edit' row.user.pk %}">{{ row.user.full_name }}</a></td>
+                  <td>–</td>
+                  <td>–</td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted">No account is suspended.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row section">
+  <div class="card">
+    <h2>By department</h2>
+    {% include "console/chart_bars.html" with rows=department_rows %}
+    <p class="form-help">Complaints submitted in the period.</p>
+  </div>
+  <div class="card">
+    <h2>Monthly trend</h2>
+    {% include "console/chart_columns.html" with rows=monthly_rows %}
+    <p class="chart-legend"><span class="legend-key"></span>Submitted <span class="legend-key legend-key-alt"></span>Resolved</p>
+  </div>
+  <div class="card">
+    <h2>Resolution time per department</h2>
+    {% include "console/chart_bars.html" with rows=resolution_rows %}
+    <p class="form-help">Average days from submitted to resolved; – = nothing resolved in the period.</p>
+  </div>
+</div>
+{% endblock %}

@@ -9,25 +9,17 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from accounts.permissions import get_complaint_for_user, has_full_view, student_required
+from accounts.permissions import get_complaint_for_user, has_full_view, own_and_supported, student_required
 from notifications.views import with_links
 
 from .forms import ComplaintForm, LocationForm, RateForm, ReopenForm
 from .models import Attachment, Complaint, ComplaintUpdate, Rating, Support
-
-
-def own_and_supported(user):
-    """Complaints a student reported or supports (S-01, S-03)."""
-    supported = Support.objects.filter(student=user).values("complaint")
-    return Complaint.objects.filter(Q(reporter=user) | Q(pk__in=supported)).select_related(
-        "category", "department"
-    )
+from .search import find_complaint, search_complaints
 
 
 @student_required
@@ -167,16 +159,20 @@ def render_step_two(request, form, location=None):
 
 @student_required
 def complaint_list(request):
-    """S-03 My complaints: own and supported, with a status filter and search."""
+    """S-03 My complaints: own and supported, with a status filter and search.
+
+    Also the target of the top-bar search (C-18): an exact tracking ID the student
+    may see opens S-04 directly (docs/04 Search); anything else filters the list.
+    """
+    query = request.GET.get("q", "").strip()
+    found = find_complaint(request.user, query)
+    if found:
+        return redirect("student:complaint_detail", tracking_id=found.tracking_id)
     complaints = own_and_supported(request.user).order_by("-updated_at")
     status = request.GET.get("status", "")
     if status in Complaint.Status.values:
         complaints = complaints.filter(status=status)
-    query = request.GET.get("q", "").strip()
-    if query:
-        complaints = complaints.filter(
-            Q(tracking_id__icontains=query) | Q(title__icontains=query) | Q(room__icontains=query)
-        )
+    complaints = search_complaints(complaints, query)
     return render(
         request,
         "student/complaint_list.html",

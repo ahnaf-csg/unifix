@@ -1,0 +1,16 @@
+{# One column chart, plain CSS, no JavaScript (C-14, Sprint 5; docs/04 A-01, SA-01). #}
+{# rows: dicts from console/reports.py with label and bars (one or two series); each bar has #}
+{# value, percent (column height) and alt (second series, teal). A date label (weekly trend, #}
+{# the Monday of the week) is written "7 Sep"; a text label (monthly trend) as it is. #}
+<div class="chart-columns">
+  {% for row in rows %}
+    <div class="chart-col">
+      <div class="col-plot">
+        {% for bar in row.bars %}
+          <span class="col-bar{% if bar.alt %} col-bar-alt{% endif %}" style="height: {{ bar.percent }}%"><span class="col-value">{{ bar.value }}</span></span>
+        {% endfor %}
+      </div>
+      <span class="col-label">{% if row.label.day %}{{ row.label|date:"j M" }}{% else %}{{ row.label }}{% endif %}</span>
+    </div>
+  {% endfor %}
+</div>

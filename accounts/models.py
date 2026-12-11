@@ -9,6 +9,7 @@ in sync so Django blocks them from logging in (VR-11).
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 NSU_EMAIL_DOMAIN = "@northsouth.edu"
 
@@ -70,6 +71,10 @@ class User(AbstractUser):
     account_state = models.CharField(
         max_length=20, choices=AccountState.choices, default=AccountState.ACTIVE
     )
+    # Sprint 5 (CR-17): when the account was last suspended, for SA-01 "Recently suspended
+    # users". Set by suspend(), cleared by reactivate(), kept by soft_delete(). NULL for
+    # accounts suspended before this field existed (date unknown).
+    suspended_at = models.DateTimeField(null=True, blank=True)
     # VR-16: only the user themselves ever sees this (own profile, own avatar).
     gender = models.CharField(
         max_length=20, choices=Gender.choices, default=Gender.PREFER_NOT_TO_SAY
@@ -155,23 +160,32 @@ class User(AbstractUser):
     # accounts.permissions.can_manage_account(); here only the starting state.
 
     def suspend(self):
-        """Active → suspended. The user is signed out on their next request (VR-11)."""
-        self._change_state([self.AccountState.ACTIVE], self.AccountState.SUSPENDED, "Only active accounts can be suspended.")
+        """Active → suspended, stamped with suspended_at. The user is signed out on their next request (VR-11)."""
+        self._change_state(
+            [self.AccountState.ACTIVE], self.AccountState.SUSPENDED, "Only active accounts can be suspended.",
+            suspended_at=timezone.now(),
+        )
 
     def reactivate(self):
-        """Suspended → active. A deleted account is final in the console (docs/07)."""
-        self._change_state([self.AccountState.SUSPENDED], self.AccountState.ACTIVE, "Only suspended accounts can be reactivated.")
+        """Suspended → active, suspended_at cleared. A deleted account is final in the console (docs/07)."""
+        self._change_state(
+            [self.AccountState.SUSPENDED], self.AccountState.ACTIVE, "Only suspended accounts can be reactivated.",
+            suspended_at=None,
+        )
 
     def soft_delete(self):
-        """Active or suspended → deleted. Keeps the row so complaint history stays intact (docs/07)."""
+        """Active or suspended → deleted. Keeps the row so complaint history stays intact (docs/07);
+        suspended_at is kept as it is."""
         self._change_state(
             [self.AccountState.ACTIVE, self.AccountState.SUSPENDED],
             self.AccountState.DELETED,
             "This account is already deleted.",
         )
 
-    def _change_state(self, allowed_from, new_state, error):
+    def _change_state(self, allowed_from, new_state, error, **changes):
         if self.account_state not in allowed_from:
             raise ValidationError(error)
         self.account_state = new_state
+        for field, value in changes.items():  # e.g. suspended_at (Sprint 5)
+            setattr(self, field, value)
         self.save()  # save() keeps is_active in step

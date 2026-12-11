@@ -9,7 +9,8 @@ check happens on the server whatever the templates show or hide.
     @signed_in_required        any role
 
 Complaint access (VR-01, VR-02) is checked by get_complaint_for_user(), which
-every complaint page uses to load its complaint.
+every complaint page uses to load its complaint. Lists, search and reports start
+from visible_complaints(user) (Sprint 5, VR-14), so they share one scope rule.
 """
 
 from functools import wraps
@@ -18,10 +19,11 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 
-from complaints.models import Complaint
+from complaints.models import Complaint, Support
 
 from .forms import ACCOUNT_INACTIVE_MESSAGE
 from .models import User
@@ -84,3 +86,31 @@ def has_full_view(user, complaint):
     if user.is_student():
         return complaint.reporter_id == user.pk
     return user.can_view_complaint(complaint)
+
+
+# --- Complaint scopes (Sprint 5, CR-17; moved here from the views) -----------
+
+
+def own_and_supported(user):
+    """Complaints a student reported or supports (S-01, S-03; VR-01).
+
+    Moved unchanged from complaints/views.py.
+    """
+    supported = Support.objects.filter(student=user).values("complaint")
+    return Complaint.objects.filter(Q(reporter=user) | Q(pk__in=supported)).select_related(
+        "category", "department"
+    )
+
+
+def visible_complaints(user):
+    """Every complaint a user may find in a list, search or report (VR-01, VR-02, VR-14).
+
+    Student: exactly own_and_supported(user). Super Admin: all complaints.
+    Dept Admin: their own department (moved unchanged from console/views.py).
+    """
+    if user.is_student():
+        return own_and_supported(user)
+    complaints = Complaint.objects.select_related("category", "department", "reporter")
+    if user.is_super_admin():
+        return complaints
+    return complaints.filter(department_id=user.department_id)

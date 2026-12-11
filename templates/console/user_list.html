@@ -3,6 +3,10 @@
 {% block content %}
 {# SA-02 Users (C-12): Super Admin only (VR-12). Filters are GET parameters: role, department, state, q. #}
 {# Rows: students → A-05, admins → SA-03. No gender anywhere (VR-16). #}
+{% if tabs %}
+  {# Top-bar search (C-18, Sprint 5): results head and tabs instead of the title (docs/04 Search). #}
+  {% include "console/search_tabs.html" %}
+{% else %}
 <div class="page-head">
   <div>
     <h1 class="page-title">Users</h1>
@@ -10,6 +14,7 @@
   </div>
   <a class="btn btn-primary" href="{% url 'console:user_create' %}">+ Add admin</a>
 </div>
+{% endif %}
 
 <form class="filters" method="get">
   <div class="form-field">
@@ -63,7 +68,12 @@
       </table>
     </div>
   {% else %}
-    <p class="text-muted">No users match these filters.</p>
+    {# FB-21: with a search, say what it looks at (search_people(): name, student ID, email). #}
+    {% if query %}
+      <p class="text-muted">No users match “{{ query }}”. User search looks at name, student ID and email.</p>
+    {% else %}
+      <p class="text-muted">No users match these filters.</p>
+    {% endif %}
   {% endif %}
 </div>
 {% endblock %}

@@ -3,7 +3,8 @@
 Sprint 1: seed data (TC-23 to TC-25). Sprint 2: complaint models and access
 rules (TC-36 to TC-61). Sprint 3: workflow methods (TC-64 to TC-82).
 Sprint 4: confirm, reopen, rate, reassign, student buttons, seed additions
-(TC-83 onwards).
+(TC-83 onwards). Sprint 5: seed UF-0015 and search (TC-100, TC-106 onwards);
+the report functions are tested in console/tests.py.
 """
 
 import os
@@ -543,10 +544,14 @@ class StudentListPageTests(ComplaintFixtures):
         response = self.client.get(url, {"status": "under_review"})
         self.assertContains(response, own.tracking_id)
         self.assertNotContains(response, supported.tracking_id)
-        for query in ["l3", supported.tracking_id.lower()]:
+        # Sprint 5 (C-18): a part of the tracking ID still lists; the exact ID (any case)
+        # now opens S-04 directly (TC-107), so it is no longer a list search here.
+        for query in ["l3", supported.tracking_id[3:]]:
             response = self.client.get(url, {"q": query})
             self.assertContains(response, supported.tracking_id)
             self.assertNotContains(response, own.tracking_id)
+        response = self.client.get(url, {"q": supported.tracking_id.lower()})
+        self.assertRedirects(response, reverse("student:complaint_detail", args=[supported.tracking_id]))
         response = self.client.get(url, {"q": hidden.tracking_id})
         self.assertContains(response, "No complaints match")  # VR-14: no results, not an error
         self.assertNotContains(response, reverse("student:complaint_detail", args=[hidden.tracking_id]))
@@ -1272,8 +1277,8 @@ class SeedSprint4Tests(TempMediaMixin, TestCase):
 
 
 class StudentActionPageTests(WorkflowFixtures):
-    """S-01 and S-04 buttons, and confirm/reopen/rate by POST (TC-87, TC-88). D4 has no seed
-    example (no Resolved complaint past its window), so the disabled Reopen is tested here."""
+    """S-01 and S-04 buttons, and confirm/reopen/rate by POST (TC-87, TC-88). The disabled
+    Reopen (D4) is tested here with set-up data; the seed example UF-0015 is in TC-100."""
 
     def resolved(self, days_ago=1):
         return self.at_status("resolved", resolved_at=timezone.now() - timedelta(days=days_ago))
@@ -1574,3 +1579,269 @@ class UserAccountPageTests(WorkflowFixtures):
         self.other.refresh_from_db()
         self.assertEqual((self.other.full_name, self.other.student_id, self.other.role),
                          ("Other Student", "2299", "student"))
+
+
+class SeedSprint5Tests(TempMediaMixin, TestCase):
+    """docs/05 §7: UF-0015 past its reopen window (D4) and Arif on a second run (TC-100)."""
+
+    def test_tc100_uf0015_and_arif_suspended_at_survive_a_second_run(self):
+        call_command("seed_demo", stdout=StringIO())
+        today = timezone.localdate()
+        bin_ = Complaint.objects.get(tracking_id="UF-0015")
+        self.assertEqual(
+            (bin_.title, bin_.status, bin_.department.code, bin_.category.name, bin_.building, bin_.room),
+            ("Overflowing bin at the library entrance", "resolved", "HK", "Waste & bins", "library", "Entrance"),
+        )
+        self.assertEqual(bin_.reporter.email, "sakib.hossain@northsouth.edu")
+        self.assertEqual(timezone.localdate(bin_.resolved_at), today - timedelta(days=14))
+        self.assertEqual(timezone.localdate(bin_.created_at), today - timedelta(days=20))
+        self.assertFalse(bin_.attachments.exists())
+        actions = {a["slug"]: a for a in bin_.student_actions(bin_.reporter)}
+        self.assertTrue(actions["confirm"]["enabled"])
+        self.assertFalse(actions["reopen"]["enabled"])
+        self.assertEqual(actions["reopen"]["hint"], f"Reopen window ended {day_text(bin_.reopen_deadline)}")
+        self.client.force_login(bin_.reporter)
+        response = self.client.get(reverse("student:complaint_detail", args=["UF-0015"]))
+        self.assertContains(response, "Reopen window ended")
+
+        arif = User.objects.get(email="arif.mahmud@northsouth.edu")
+        self.assertEqual(arif.account_state, "suspended")
+        self.assertIsNotNone(arif.suspended_at)
+        self.assertFalse(User.objects.exclude(pk=arif.pk).filter(suspended_at__isnull=False).exists())
+        self.assertEqual(User.objects.exclude(pk=arif.pk).exclude(account_state="active").count(), 0)
+
+        out = StringIO()
+        call_command("seed_demo", stdout=out)
+        self.assertIn("0 new complaints (15 in total)", out.getvalue())
+        again = User.objects.get(pk=arif.pk)
+        self.assertEqual((again.account_state, again.suspended_at), ("suspended", arif.suspended_at))
+
+
+class SearchFunctionTests(WorkflowFixtures):
+    """C-18, VR-14: visible_complaints(), search_complaints(), search_people(),
+    find_complaint() (TC-106)."""
+
+    def test_tc106_scopes_and_search_functions(self):
+        from accounts.permissions import own_and_supported, visible_complaints
+
+        from .search import find_complaint, search_complaints, search_people
+
+        own = self.submit(room="512")
+        supported = self.submit(reporter=self.other, room="L3")
+        supported.support(self.reporter)
+        hidden = self.submit(reporter=self.stranger, room="900")
+        fac = self.submit(category=self.electrical, files=[upload("photo.jpg")], reporter=self.other, room="210")
+
+        def ids(complaints):
+            return sorted(c.tracking_id for c in complaints)
+
+        # A student's scope is exactly own_and_supported() (condition C).
+        self.assertEqual(ids(visible_complaints(self.reporter)), ids(own_and_supported(self.reporter)))
+        self.assertEqual(ids(visible_complaints(self.reporter)), sorted([own.tracking_id, supported.tracking_id]))
+        self.assertEqual(ids(visible_complaints(self.it_admin)),
+                         sorted([own.tracking_id, supported.tracking_id, hidden.tracking_id]))
+        self.assertEqual(ids(visible_complaints(self.fac_admin)), [fac.tracking_id])
+        self.assertEqual(visible_complaints(self.boss).count(), 4)
+
+        everything = Complaint.objects.all()
+        self.assertEqual(ids(search_complaints(everything, "")), ids(everything))
+        self.assertEqual(ids(search_complaints(everything, "  l3 ")), [supported.tracking_id])     # room
+        self.assertEqual(ids(search_complaints(everything, "no SIGNAL")), ids(everything))         # title
+        self.assertEqual(ids(search_complaints(everything, "Name other")), [])                     # not by default
+        self.assertEqual(ids(search_complaints(everything, "Name other", people=True)),
+                         sorted([supported.tracking_id, fac.tracking_id]))
+        self.assertEqual(ids(search_complaints(everything, "STRANGER@", people=True)), [hidden.tracking_id])
+
+        users = User.objects.all()
+        self.assertEqual([u.pk for u in search_people(users, "OTHER")], [self.other.pk])
+        self.assertEqual([u.pk for u in search_people(users, "it.admin@")], [self.it_admin.pk])
+        self.assertEqual(search_people(users, " ").count(), users.count())
+
+        self.assertEqual(find_complaint(self.reporter, supported.tracking_id.lower()), supported)
+        self.assertIsNone(find_complaint(self.reporter, hidden.tracking_id))                # VR-14
+        self.assertIsNone(find_complaint(self.reporter, own.tracking_id[:-1]))              # exact only
+        self.assertIsNone(find_complaint(self.it_admin, fac.tracking_id))                   # VR-02
+        self.assertEqual(find_complaint(self.boss, f" {fac.tracking_id} "), fac)
+        self.assertIsNone(find_complaint(self.boss, ""))
+
+
+class SearchRedirectTests(WorkflowFixtures):
+    """C-18: an exact tracking ID opens the complaint on S-03 and A-02 only (TC-107, TC-108)."""
+
+    def test_tc107_student_list_opens_an_exact_tracking_id(self):
+        own = self.submit()
+        supported = self.submit(reporter=self.other, room="L3")
+        supported.support(self.reporter)
+        hidden = self.submit(reporter=self.stranger)
+        url = reverse("student:complaint_list")
+        self.client.force_login(self.reporter)
+        self.assertRedirects(self.client.get(url, {"q": own.tracking_id}),
+                             reverse("student:complaint_detail", args=[own.tracking_id]))
+        response = self.client.get(url, {"q": supported.tracking_id.lower(), "status": "closed"})
+        self.assertRedirects(response, reverse("student:complaint_detail", args=[supported.tracking_id]))
+        response = self.client.get(url, {"q": hidden.tracking_id})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "No complaints match")
+
+    def test_tc108_queue_opens_an_exact_tracking_id_people_lists_never_redirect(self):
+        it_complaint = self.submit()
+        fac = self.submit(category=self.electrical, files=[upload("photo.jpg")], reporter=self.other)
+        queue = reverse("console:queue")
+        self.client.force_login(self.it_admin)
+        self.assertRedirects(self.client.get(queue, {"q": it_complaint.tracking_id.lower(), "status": "closed"}),
+                             reverse("console:complaint_detail", args=[it_complaint.tracking_id]))
+        response = self.client.get(queue, {"q": fac.tracking_id})  # other department (VR-02)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["complaints"]), [])
+        self.client.force_login(self.boss)
+        self.assertRedirects(self.client.get(queue, {"q": fac.tracking_id}),
+                             reverse("console:complaint_detail", args=[fac.tracking_id]))
+        # A-04 and SA-02 filter by an exact student ID but never open a page directly.
+        for user, name in [(self.it_admin, "console:student_list"), (self.boss, "console:student_list"),
+                           (self.boss, "console:user_list")]:
+            self.client.force_login(user)
+            response = self.client.get(reverse(name), {"q": self.reporter.student_id})
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, self.reporter.full_name)
+
+
+class Sprint5PageTests(TempMediaMixin, TestCase):
+    """A-01 charts, SA-01, top bar and tabs, A-03 Rated entry, empty tabs on the seed (TC-109 to TC-113)."""
+
+    def setUp(self):
+        # In setUp, not setUpTestData: that runs before TempMediaMixin moves MEDIA_ROOT,
+        # and the seed writes sample files.
+        call_command("seed_demo", stdout=StringIO())
+
+    def login(self, email):
+        self.client.force_login(User.objects.get(email=email))
+
+    def test_tc109_a01_charts_with_seed_numbers(self):
+        self.login("fac.admin@northsouth.edu")
+        response = self.client.get(reverse("console:dashboard"))
+        self.assertContains(response, 'class="chart-bars"', count=2)
+        self.assertContains(response, 'class="chart-columns"', count=1)
+        self.assertContains(response, 'class="chart-col"', count=8)
+        statuses = [row["value"] for row in response.context["status_rows"]]
+        self.assertEqual(statuses, [0, 0, 1, 1, 0, 2, 1, 0, 0])  # own department only (VR-02)
+        self.assertEqual([row["label"] for row in response.context["category_rows"]],
+                         ["Electrical", "Air conditioning", "Furniture", "Plumbing"])
+        self.assertNotContains(response, "Sprint 5")
+        self.login("superadmin@northsouth.edu")
+        response = self.client.get(reverse("console:dashboard"))
+        self.assertEqual([row["value"] for row in response.context["status_rows"]], [2, 1, 3, 2, 2, 2, 1, 1, 1])
+        self.assertContains(response, '<span class="chart-bar" style="width: 100%">')
+
+    def test_tc110_sa01_access_captions_links_and_ranges(self):
+        url = reverse("console:reports")
+        self.login("fac.admin@northsouth.edu")
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.login("rafiq.hasan@northsouth.edu")
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.login("superadmin@northsouth.edu")
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        for caption in ["now · across 3 departments", "now · past the due date", "5 resolved in period",
+                        "1 rating in period", "now · 1 suspended", "Currently suspended · not filtered by date"]:
+            self.assertContains(response, caption)
+        self.assertContains(response, "5.8 days")
+        queue = reverse("console:queue")
+        self.assertContains(response, f'href="{queue}"')
+        self.assertContains(response, f'href="{queue}?overdue=1"')
+        self.assertContains(response, f'href="{reverse("console:user_list")}?role=student&amp;state=active"')
+        self.assertContains(response, 'class="card card-stat card-link"', count=3)  # no link on the two averages
+        self.assertContains(response, 'class="card card-stat">', count=2)
+        today = timezone.localdate()
+        start, _ = response.context["start"], response.context["end"]
+        refused = [
+            ({"from": today.isoformat(), "to": (today - timedelta(days=1)).isoformat()}, "From must be on or before To."),
+            ({"from": today.isoformat(), "to": (today + timedelta(days=1)).isoformat()}, "To cannot be in the future."),
+            ({"from": (today - timedelta(days=800)).isoformat(), "to": today.isoformat()}, "at most 24 months"),
+            ({"from": "not a date", "to": today.isoformat()}, "Enter a valid date."),
+        ]
+        for params, error in refused:
+            response = self.client.get(url, params)
+            self.assertContains(response, error)
+            self.assertEqual(response.context["start"], start)  # the default range
+        since = today - timedelta(days=16)
+        response = self.client.get(url, {"from": since.isoformat(), "to": today.isoformat()})
+        expected = sum(1 for c in Complaint.objects.exclude(resolved_at=None) if timezone.localdate(c.resolved_at) >= since)
+        self.assertEqual(response.context["cards"]["resolved"], expected)  # UF-0015 (14 days ago) included
+        self.assertEqual(response.context["start"], since)
+        self.assertNotContains(response, "alert-error")
+
+    def test_tc111_top_bar_search_and_tabs(self):
+        self.login("rafiq.hasan@northsouth.edu")
+        response = self.client.get(reverse("student:home"))
+        self.assertContains(response, f'<form class="topbar-left" role="search" method="get" action="{reverse("student:complaint_list")}">')
+        self.assertContains(response, 'name="q"')
+        self.assertContains(response, 'href="/static/img/favicon.svg"')
+        response = self.client.get(reverse("student:complaint_list"), {"q": "chair"})
+        self.assertContains(response, 'value="chair"', count=2)  # the top bar and the page's own box
+
+        self.login("fac.admin@northsouth.edu")
+        response = self.client.get(reverse("console:dashboard"))
+        self.assertContains(response, f'action="{reverse("console:queue")}"')
+        self.assertNotContains(response, 'class="tab-list"')
+        response = self.client.get(reverse("console:queue"), {"q": "Rafiq"})
+        self.assertContains(response, "Search results for “Rafiq”")
+        self.assertContains(response, "Facilities Management · complaints and students in your department")
+        self.assertNotContains(response, "VR-14")
+        self.assertContains(response, 'aria-current="page">Complaints (2)</a>', html=False)
+        self.assertContains(response, ">Students (1)</a>")
+        self.assertNotContains(response, ">Users (")
+        self.assertEqual(len(response.context["complaints"]), 2)
+        response = self.client.get(reverse("console:student_list"), {"q": "Rafiq"})
+        self.assertContains(response, 'aria-current="page">Students (1)</a>')
+        self.assertEqual(len(response.context["students"]), 1)
+
+        self.login("superadmin@northsouth.edu")
+        response = self.client.get(reverse("console:user_list"), {"q": "admin"})
+        self.assertContains(response, "All departments · complaints, students and users")
+        self.assertContains(response, 'aria-current="page">Users (5)</a>')
+        self.assertEqual(len(response.context["users"]), 5)
+        sidebar = self.client.get(reverse("console:dashboard"))
+        self.assertContains(sidebar, f'href="{reverse("console:reports")}">Reports</a>')
+        for text in ["Sprint 5", "link-disabled", "aria-disabled"]:
+            self.assertNotContains(sidebar, text)
+
+    def test_tc112_a03_history_ends_with_rated(self):
+        self.login("fac.admin@northsouth.edu")
+        socket = Complaint.objects.get(title="Power socket sparks")  # UF-0013, rated 4 by Zubair
+        response = self.client.get(reverse("console:complaint_detail", args=[socket.tracking_id]))
+        last = response.context["history"][-1]
+        self.assertEqual((last["action"], last["actors"], last["note"]),
+                         ("Rated 4 ★", ["Zubair Ahmed"], "Fixed the same day. Thank you."))
+        self.assertContains(response, "Rated 4 ★")
+        unrated = Complaint.objects.get(tracking_id="UF-0005")
+        response = self.client.get(reverse("console:complaint_detail", args=[unrated.tracking_id]))
+        self.assertNotIn("Rated", [entry["action"][:5] for entry in response.context["history"]])
+
+    def test_tc113_top_bar_columns_and_empty_search_tabs(self):
+        # FB-21: three top bar columns in page order: search left, brand centre, tools right.
+        self.login("fac.admin@northsouth.edu")
+        response = self.client.get(reverse("console:dashboard"))
+        html = response.content.decode()
+        self.assertContains(response, 'class="topbar-left"', count=1)
+        self.assertContains(response, 'class="topbar-right"', count=1)
+        self.assertLess(html.index('class="topbar-left"'), html.index('class="brand"'))
+        self.assertLess(html.index('class="brand"'), html.index('class="topbar-right"'))
+        for old in ["topbar-middle", "topbar-tools", "topbar-center"]:  # the rejected brand-left version
+            self.assertNotContains(response, old)
+        # "chair" matches a Facilities complaint but no student: the Students tab says why.
+        response = self.client.get(reverse("console:student_list"), {"q": "chair"})
+        self.assertContains(response, ">Complaints (1)</a>")
+        self.assertContains(response, 'aria-current="page">Students (0)</a>')
+        self.assertEqual(len(response.context["students"]), 0)  # what it matches is unchanged
+        self.assertContains(response, "No students match “chair”. Student search looks at name, student ID and email.")
+        response = self.client.get(reverse("console:student_list"))
+        self.assertNotContains(response, "Student search looks at")  # no search, no explanation
+        self.login("superadmin@northsouth.edu")
+        response = self.client.get(reverse("console:user_list"), {"q": "chair"})
+        self.assertContains(response, "No users match “chair”. User search looks at name, student ID and email.")
+        # Signed-out pages show the brand only.
+        self.client.logout()
+        response = self.client.get(reverse("accounts:login"))
+        self.assertContains(response, 'class="brand"')
+        self.assertNotContains(response, 'class="topbar-left"')
+        self.assertNotContains(response, 'class="topbar-right"')

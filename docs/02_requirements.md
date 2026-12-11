@@ -54,11 +54,33 @@ Departments and categories are configured through Django's built-in admin panel 
 |---|---|---|---|
 | Student home (S-01) | Open; Awaiting your confirmation; Closed; Issues you supported | Needs your action (confirm, reopen, rate); Recent complaints; Latest notifications | None |
 | Dept Admin dashboard (A-01) | New; In progress; Overdue; Resolved this week; Average rating | Overdue (by due date); Due in next 3 days; Most supported | Complaints by status (bar); By category (bar); Weekly trend, last 8 weeks (columns) |
-| Super Admin reports (SA-01) | Total open; Overdue; Average resolution time (days); Average rating; Active students (and suspended count) | Department scorecard (open, overdue, avg days to resolve, avg rating, reopened); Hotspot locations (building + room, with top category); Recently suspended users | By department (bar); Monthly trend: submitted vs resolved (columns); Average resolution time per department (bar) |
+| Super Admin reports (SA-01) | Total open; Overdue; Average resolution time (days); Average rating; Active students (and suspended count) | Department scorecard (open, overdue, avg days to resolve, avg rating, reopened); Hotspot locations (building + room, with top category); Recently suspended users (currently suspended, top 5) | By department (bar); Monthly trend: submitted vs resolved (columns); Average resolution time per department (bar) |
 
 Charts are static (no animation, no JavaScript): plain CSS bars, horizontal for counts and times, columns for trends (CR-15). The Super Admin's own dashboard is A-01 showing all departments.
 
 **Metric definitions:** New = complaints in `submitted`; In progress = complaints in `in_progress`; Resolved this week = `resolved_at` in the last 7 days, whatever the status is now (the card opens A-02 with `?status=all&resolved=week`, so the count equals the rows, CR-16); Due in next 3 days = due date from today to today + 3 inclusive, status `verified`, `in_progress` or `reopened`; Most supported = open complaints with at least one supporter, by students affected; average resolution time = mean of (`resolved_at` − `created_at`) in days for complaints resolved in the selected period; average rating = mean `stars`; overdue as in `03_workflow.md` §5.
+
+**A-01 charts** (Sprint 5, CR-17), over the complaints the viewer may see (VR-02): **By status** counts every complaint by its current status, all nine statuses in workflow order (Submitted, Under review, Verified, In progress, Resolved, Closed, Reopened, Rejected, Withdrawn), zeros included; **By category** counts every complaint per category, only categories with at least one complaint, most first, then by name; **Weekly trend** counts new complaints (`created_at`) per week, weeks starting on Monday, for the current week and the 7 before it, labelled with the week's Monday. Bars scale to the chart's largest value (100 %); the tallest column fills 85 % of the plot, leaving room for the number printed above it.
+
+**SA-01 period rule** (Sprint 5, CR-17). The date filter (`from` and `to`, both inclusive, Dhaka dates; default "Last 6 months": the first day of the month five months back, to today) applies only to figures about events in a time span. Figures that describe the situation now ignore it, so that a card's number still equals the rows of the list it opens. Each card's caption says which it is ("now" or "in period"), and so do the table headings.
+
+| Figure | What it counts | Period |
+|---|---|---|
+| Total open | Open complaints; caption "now · across <n> departments", n = departments with at least one open complaint | Now |
+| Overdue | Overdue complaints (`03_workflow.md` §5) | Now |
+| Average resolution time | Mean (`resolved_at` − `created_at`) in days over every complaint with a `resolved_at` in the period, including ones reopened since (e.g. UF-0007; a reopened complaint keeps its `resolved_at`); caption "<n> resolved in period". The same rule gives the scorecard's Avg days to resolve, the Resolved columns of the monthly trend and the resolution chart | In period |
+| Average rating | Mean `stars` of ratings given (`Rating.created_at`) in the period | In period |
+| Active students | Students with `account_state=active`; caption "now · <n> suspended" (suspended students) | Now |
+| Scorecard: Open, Overdue | As the cards, per department | Now |
+| Scorecard: Avg days to resolve, Avg rating | As the cards, per department; "–" when there is none | In period |
+| Scorecard: Reopened | Reopen actions (`ComplaintUpdate` with action `reopen`) in the period | In period |
+| Hotspot locations | Complaints submitted in the period, any status, grouped by building + room (rooms compared as in the duplicate rule, `03_workflow.md` §6; a blank room is its own group, shown as the building alone); most complaints first, then most recently reported; top 5; top category = the most frequent one, ties to the most recently reported | In period |
+| Recently suspended users | Accounts suspended now, students and admins, latest `suspended_at` first (unknown dates last), top 5 | Now |
+| By department | Complaints submitted in the period, per department | In period |
+| Monthly trend | Complaints submitted (`created_at`) and resolved (`resolved_at`) per calendar month of the period | In period |
+| Resolution time per department | Average resolution time per department; "–" when nothing was resolved | In period |
+
+The scorecard lists every department by name; both department charts use the By department order (most complaints first, then by name). A range with From after To, To after today or more than 24 months long is refused with an error, and the default range is shown instead.
 
 ## 5. Optional Features
 

@@ -4,7 +4,7 @@ User stories for the three roles, with acceptance criteria linked to the rules i
 
 **Format.** *As a <role>, I want <goal>, so that <benefit>.* Each acceptance criterion (AC) is a checkable statement; a criterion that enforces a rule names it. Stable IDs `US-xx` follow the rule in `00_README.md` §3: never reused, removed stories are marked *(removed)*.
 
-**Status.** `v0.2` = built in Sprint 1, `v0.3` = Sprint 2, `v0.4` = Sprint 3 (tags on `main`), `v0.5` = Sprint 4 (built on `feature/sprint-4`, tag after the merge). `S5` = planned for Sprint 5. *Partial* = some criteria built, the rest planned (named in the story).
+**Status.** `v0.2` = built in Sprint 1, `v0.3` = Sprint 2, `v0.4` = Sprint 3 (tags on `main`), `v0.5` = Sprint 4 (tags on `main`). `S5` = built in Sprint 5 on `feature/sprint-5` (`v0.6` after the merge). *Partial* = some criteria built, the rest planned (named in the story).
 
 **Scope.** Core features only (C-01 to C-18). Optional features (OP-xx) get stories when they are picked for a sprint.
 
@@ -15,7 +15,7 @@ User stories for the three roles, with acceptance criteria linked to the rules i
 | US-01 | All | Log in on the right tab | C-01 | UC-02 | P-01 | v0.2 |
 | US-02 | All | Manage my profile and password | C-15 | UC-22 | S-06, A-07 | v0.2 (gender and avatar v0.4) |
 | US-03 | All | See my notifications | C-11 | UC-21 | S-05, A-06, top bar | v0.4 |
-| US-04 | All | Search within what I may see | C-18 | UC-23 | S-03, A-02, top bar | Partial: list search v0.3/v0.4; top bar S5 |
+| US-04 | All | Search within what I may see | C-18 | UC-23 | S-03, A-02, top bar | List search v0.3/v0.4; top bar S5 |
 | US-05 | Student | Register with my NSU email | C-01 | UC-01 | P-02 | v0.2 |
 | US-06 | Student | Check for similar issues first | C-03 | UC-04 | S-02 | v0.3 |
 | US-07 | Student | Support an existing issue ("Me too") | C-03 | UC-05 | S-02, S-04 | v0.3 |
@@ -33,7 +33,7 @@ User stories for the three roles, with acceptance criteria linked to the rules i
 | US-19 | Dept Admin | Resolve with proof | C-07 | UC-15 | A-03 | v0.4 |
 | US-20 | Dept Admin | Add public or internal notes | C-08 | UC-16 | A-03 | v0.4 |
 | US-21 | Dept Admin | Open evidence files safely | C-02 | UC-11 | A-03 | v0.4 |
-| US-22 | Dept Admin | See my department at a glance | C-14 | – | A-01 | Partial: cards, tables v0.5; charts S5 |
+| US-22 | Dept Admin | See my department at a glance | C-14 | – | A-01 | Cards, tables v0.5; charts S5 |
 | US-23 | Dept Admin | View student records | C-12 | UC-17 | A-04, A-05 | v0.5 |
 | US-24 | Super Admin | Act on any department's complaint | C-13 | UC-11 to UC-16 | A-02, A-03 | v0.4 |
 | US-25 | Super Admin | Reassign a misrouted complaint | C-13 | UC-19 | A-03 | v0.5 |
@@ -41,7 +41,7 @@ User stories for the three roles, with acceptance criteria linked to the rules i
 | US-27 | Super Admin | View campus-wide reports | C-14 | UC-20 | SA-01 | S5 |
 | US-28 | Super Admin | Configure departments and categories | C-16 | – | Django admin | v0.2 |
 
-**Count:** 28 stories; 27 built (v0.2 to v0.5; US-04 and US-22 partly), 1 planned (US-27, S5).
+**Count:** 28 stories, all built: 25 in v0.2 to v0.5; US-04 and US-22 completed and US-27 built in Sprint 5 (S5).
 
 ## 2. All Roles
 
@@ -77,7 +77,7 @@ Code: `accounts/views.py`, `accounts/forms.py`, `templates/accounts/profile.html
 
 Code: `notifications/models.py`, `notifications/views.py`, `notifications/context_processors.py`, `templates/notifications/list.html`.
 
-### US-04 Search within what I may see · Partial (list search v0.3/v0.4; top bar S5)
+### US-04 Search within what I may see · List search v0.3/v0.4; top bar S5
 *As a user, I want to search by tracking ID or keywords, so that I can find a complaint quickly.*
 
 - AC1: Student search (S-03) matches tracking ID, title and room, within own and supported complaints only. *(v0.3)*
@@ -204,7 +204,7 @@ Code: `Complaint.verify()`, `console/forms.py`.
 
 - AC1: A reason is required (VR-04); Under review → Rejected (final).
 - AC2: The student's notification includes the reason.
-- AC3: The reason is chosen from Duplicate, Invalid, Out of scope, Other, with optional details, required for Other (FB-17). *(S4)*
+- AC3: The reason is chosen from Duplicate, Invalid, Out of scope, Other, with optional details, required for Other (FB-17). *(v0.5)*
 
 Code: `Complaint.reject()`.
 
@@ -240,7 +240,7 @@ Code: `Complaint.add_note()`, `Complaint.can_add_note(user)`.
 - AC1: Evidence and proof files open through `console:attachment`, which checks permission first (NFR-03).
 - AC2: Files of another department's complaint return "not found" (VR-02).
 
-### US-22 See my department at a glance · Partial (cards, tables v0.5; charts S5)
+### US-22 See my department at a glance · Cards, tables v0.5; charts S5
 *As a department admin, I want a dashboard of my department's workload, so that I can spot overdue and popular issues.*
 
 - AC1: Cards: New, In progress, Overdue, Resolved this week, Average rating. *(S4)*
@@ -303,4 +303,4 @@ Code: `complaints/admin.py`, `accounts/admin.py`.
 | Every core feature C-01 to C-18 has at least one story | Yes |
 | Every use case UC-01 to UC-23 has a story | Yes (UC-04 → US-06; UC-11 to UC-16 → US-14 to US-20) |
 | Every rule VR-01 to VR-16 appears in at least one AC | Yes |
-| Stories shown in Update 1 (`v0.3-sprint2` + A-01 shell) | US-01, US-02, US-05 to US-09, US-28; US-04 AC1. Updates 2–4 are set after the instructor's feedback |
+| Stories shown in Update 1 (`v0.3-sprint2` + A-01 shell) | US-01, US-02, US-05 to US-09, US-28; US-04 AC1. Three updates in total (`07`): Update 2 and Update 3 (the final one, Dec 2026, with Sprint 5) are set after the instructor's feedback |

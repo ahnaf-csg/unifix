@@ -15,6 +15,8 @@ urlpatterns = [
     # Sprint 4: student records and user accounts (C-12).
     path("students/", views.student_list, name="student_list"),
     path("students/<int:pk>/", views.student_detail, name="student_detail"),
+    # Sprint 5: reports (C-14, SA-01).
+    path("reports/", views.reports, name="reports"),
     path("users/", views.user_list, name="user_list"),
     path("users/new/", views.user_create, name="user_create"),
     path("users/<int:pk>/edit/", views.user_edit, name="user_edit"),

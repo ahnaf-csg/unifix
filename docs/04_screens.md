@@ -8,14 +8,19 @@
 
 | Zone | Contents |
 |---|---|
-| Left (`topbar-left`) | Empty on desktop; kept for layout balance and for a future mobile menu button |
-| Centre (`topbar-center`) | One centred unit: NSU logo (`static/img/nsu_logo.png`, 36 px high, alt text "North South University") on a small white rounded tile (`topbar-logo`), beside the white UniFix wordmark ("UniFix", subtitle in light blue-grey: "NSU Campus Services" for students and signed-out pages, "Admin Console" for admins), vertically aligned |
-| Right (`topbar-right`, signed-in pages only) | Search, notification bell with unread count, user menu (own avatar, name, role, Log out) |
+| Left (`topbar-left`, signed-in pages only) | Search form, at most 420 px wide (320 px from 1199 px down); the first thing to shrink |
+| Centre (`brand`) | One centred unit: NSU logo (`static/img/nsu_logo.png`, 36 px high, alt text "North South University") on a small white rounded tile (`topbar-logo`), beside the white UniFix wordmark ("UniFix", subtitle in light blue-grey: "NSU Campus Services" for students and signed-out pages, "Admin Console" for admins), vertically aligned. Exactly centred on the page |
+| Right (`topbar-right`, signed-in pages only) | Notification bell with unread count, user menu (own avatar, name, role), Log out. They never overlap the brand or each other; as a safety net the role line ends in "…" rather than push anything |
 
-- Login (P-01) and Register (P-02) use the same bar without the right zone.
-- Phone width: the centre group stays visible; the logo shrinks first, then the wordmark; search collapses to an icon; no sideways scroll.
+- Grid of three columns `minmax(0, 1fr) auto minmax(0, 1fr)`: the two side columns are equal, so the brand is exactly centred, and may shrink to 0 instead of pushing it (CR-11 amended, CR-14; FB-21 final layout, the left zone now holds the search). Login (P-01) and Register (P-02) show the centred brand only.
+- Steps by width, CSS only, measured with the longest role line (`fac.admin`: "Department admin · Facilities Management", right zone 467 px wide, fits from about 1150 px):
+  - **Wide, 1200 px and up:** full search box (up to 420 px); bell with the word "Notifications" and the number; avatar, name and role line; Log out.
+  - **Medium, 1000–1199 px:** search box up to 320 px; the bell becomes a bell icon and the number (the word "Notifications" stays for screen readers); name without the role line.
+  - **Small, 640–999 px (FB-19):** search shows as its magnifier icon and widens to fill its column while it has focus (CSS `:focus-within`, no JavaScript); the user menu shows the avatar only; Log out stays.
+  - **Phone, below 640 px:** row 1 the centred brand; row 2 the search icon on the left, bell, avatar and Log out on the right. While the search is open the avatar and Log out step aside so it has room. No sideways scroll.
 - The bell links to the notifications page (S-05/A-06). With unread notifications it shows their number (`bell-count`) and a gold dot (`bell-dot`); with none, no number. The count reaches every page through the context processor `notifications.context_processors.unread_count`.
-- Search stays disabled until C-18 (Sprint 5).
+- Search (C-18, Sprint 5) is a GET form with one field `q` (`topbar-search`) that opens the role's complaint list: S-03 for students, A-02 for admins (see Search below). On those lists, and on A-04 and SA-02, it shows the current `q`.
+- The browser tab shows the UniFix favicon (`static/img/favicon.svg`, Sprint 5).
 
 **Avatars** (CR-13, VR-16): three simple SVG drawings in `static/img/avatars/` (`male.svg`, `female.svg`, `neutral.svg`), shown by `partials/avatar.html`. A user sees the avatar for their own gender only in their own top bar and on their own profile; `other` and `prefer_not_to_say` use the neutral avatar. Every other place that shows a person (e.g. the A-03 reporter card) uses the neutral avatar.
 
@@ -29,15 +34,17 @@
 
 ## Search (top bar, every signed-in page)
 
-Built in Sprint 5 (C-18). Search reuses the existing list pages with a `?q=` parameter instead of adding new screens. Matching is simple "contains" matching (Django `icontains`), case-insensitive.
+Built in Sprint 5 (C-18, CR-17). Search reuses the existing list pages with a `?q=` parameter instead of adding new screens. Matching is simple "contains" matching (Django `icontains`), case-insensitive, by the functions in `complaints/search.py` (`05` §2), over the records `visible_complaints(user)` returns.
 
 | Role | What it searches | Matches on | Results shown in |
 |---|---|---|---|
 | Student | Own complaints and complaints they supported | Tracking ID, title, room | S-03 My complaints |
-| Dept Admin | Complaints in own department; students who filed in it | Tracking ID, title, room, reporter name, student ID, email | A-02 queue (Complaints tab) and A-04 Students (Students tab) |
-| Super Admin | All complaints and all users | Same as Dept Admin, plus admin accounts | A-02 (all departments) and SA-02 Users |
+| Dept Admin | Complaints in own department; students who filed in it | Tracking ID, title, room, reporter name, student ID, email (students: name, student ID, email) | A-02 queue (Complaints tab) and A-04 Students (Students tab) |
+| Super Admin | All complaints, all students and all users | Same as Dept Admin; users by name, student ID, email | A-02 (all departments, Complaints tab), A-04 (all students, Students tab) and SA-02 Users (Users tab, includes admin accounts) |
 
-- **Exact tracking ID** (e.g. `UF-1042`) jumps straight to the complaint's detail page if the user is allowed to see it.
+- **Exact tracking ID** (e.g. `UF-1042`, any letter case, spaces around it ignored) on a complaint list (S-03, A-02) opens that complaint's detail page if the user is allowed to see it (`find_complaint()`); the list's other filters are then ignored. An ID the user may not see finds nothing, like any other search. A-04, SA-02 and the Students and Users tabs never redirect, also not for an exact student ID.
+- **Results tabs (admins):** when `q` is set, A-02, A-04 and SA-02 show the title "Search results for “<q>”", the sub "<department> · complaints and students in your department" (Super Admin: "All departments · complaints, students and users") and a tab row (`console/search_tabs.html`): **Complaints (<n>)** → A-02, **Students (<n>)** → A-04 and, for the Super Admin, **Users (<n>)** → SA-02, each with the same `q`. Each number is that page's rows for `q` with its default filters (A-02: open statuses). Each tab is the built page with its own filters and search form (mockups 13 and 14 show the Students tab without them; the built page keeps them).
+- **Empty Students and Users tabs** (FB-21): when `q` is set and A-04 or SA-02 has no rows, the page says "No students match “<q>”. Student search looks at name, student ID and email." (SA-02: "No users match “<q>”. User search looks at name, student ID and email."). What is matched does not change.
 - **Students cannot search other students' complaints.** Finding existing issues is handled by the automatic duplicate check on S-02 (and optionally the campus issue board, OP-09).
 - **Results respect permissions** (VR-14). Searches outside a user's scope return no results rather than an error.
 - List pages combine search with their filters (status, category, priority, overdue).
@@ -87,7 +94,7 @@ Two steps on one URL, so files are uploaded only once (`03_workflow.md` §6). St
 ### S-03 My complaints
 `student:complaint_list` · `student/complaint_list.html`
 
-- Shows: table of own complaints and supported complaints (tracking ID, title, location, status badge, due date, updated; supported rows labelled "Supported"); filter by status; search by tracking ID, title or room (`?q=`, reused by the top-bar search in C-18).
+- Shows: table of own complaints and supported complaints (tracking ID, title, location, status badge, due date, updated; supported rows labelled "Supported"); filter by status; search by tracking ID, title or room (`?q=`, also the target of the top-bar search, C-18); an exact tracking ID opens S-04 directly (Search above).
 - Buttons: row → S-04.
 - R: Complaint, Support.
 
@@ -124,9 +131,9 @@ Two steps on one URL, so files are uploaded only once (`03_workflow.md` §6). St
 `console:dashboard` · `console/dashboard.html`
 
 - Dept Admin: own department. Super Admin: all departments (same page).
-- Built in stages: cards and tables in Sprint 4, charts in Sprint 5 (CSS bars and columns, CR-15).
+- Built in stages: cards and tables in Sprint 4, charts in Sprint 5 (CSS bars and columns, CR-15, CR-17).
 
-- Shows: page sub "<department or All departments> · as of <date>"; cards (`card-link`, definitions in `02` §4): **New** (→ `?status=submitted`), **In progress** (→ `?status=in_progress`), **Overdue** (→ `?overdue=1`), **Resolved this week** (→ `?status=all&resolved=week`), **Average rating** ("<n> ratings", → `?status=closed`); tables (`console/dashboard_table.html`): **Overdue** (oldest due date first, "View all" → `?overdue=1`), **Due in next 3 days** (today ≤ due ≤ today + 3, statuses verified, in progress, reopened; soonest first), **Most supported** (open, at least one supporter, by students affected; top 5); charts (by status, by category, weekly trend; Sprint 5). Every card's number equals the rows of the A-02 list it opens. The Super Admin's rows also show the department.
+- Shows: page sub "<department or All departments> · as of <date>"; cards (`card-link`, definitions in `02` §4): **New** (→ `?status=submitted`), **In progress** (→ `?status=in_progress`), **Overdue** (→ `?overdue=1`), **Resolved this week** (→ `?status=all&resolved=week`), **Average rating** ("<n> ratings", → `?status=closed`); tables (`console/dashboard_table.html`): **Overdue** (oldest due date first, "View all" → `?overdue=1`), **Due in next 3 days** (today ≤ due ≤ today + 3, statuses verified, in progress, reopened; soonest first), **Most supported** (open, at least one supporter, by students affected; top 5); charts in one row of three cards, numbers printed beside each bar or above each column (`console/chart_bars.html`, `console/chart_columns.html`; definitions in `02` §4): **By status** (bars, "All complaints, by current status."), **By category** (bars, "All complaints, by category."), **Weekly trend** (columns, "New complaints per week, last 8 weeks (week starting)."). Every card's number equals the rows of the A-02 list it opens. The Super Admin's rows also show the department.
 - Buttons: **Open complaint queue**; card → A-02 filtered; row → A-03.
 - R: Complaint, Rating, Support.
 
@@ -135,6 +142,7 @@ Two steps on one URL, so files are uploaded only once (`03_workflow.md` §6). St
 
 - Shows: table (tracking ID, title, category, location, status, priority, due date, students affected, updated); overdue rows flagged (`row-overdue` and the `flag-overdue` text).
 - Filters (GET parameters, combined): `status` (default: open statuses; "All" or one status), `category`, `priority`, `overdue` (overdue only), `q` (search: tracking ID, title, room, reporter name, student ID, email; built in Sprint 3 and reused by C-18), `resolved` (`week`: `resolved_at` in the last 7 days; opened by the A-01 "Resolved this week" card with `status=all`, Sprint 4, CR-16), `sort` (`due`, the default: soonest due date first, no due date last; or `updated`: most recently updated first). The Super Admin also has a `department` filter.
+- With `q` set: the search results title, sub and tabs (Search above); an exact tracking ID opens A-03 directly.
 - Buttons: row → A-03.
 - R: Complaint (own department; all for Super Admin).
 
@@ -145,7 +153,7 @@ Two steps on one URL, so files are uploaded only once (`03_workflow.md` §6). St
 - Action bar (`action-bar`): **Start review · Verify · Reject · Start work · Mark resolved**, in that order, from `Complaint.allowed_actions(user)`. Only valid buttons are enabled. Each disabled button has a visible hint underneath (`action-hint`): "Done" for a step already passed, "Available after <step>" for a step still ahead, or "Not available: complaint is <status>" on a final status.
 - Start review posts straight away (no input). Every other enabled button is a `<details>`/`<summary>` block (`action-form`) that opens its inline form without JavaScript: Verify (priority, due date) · Reject (from Sprint 4: `reason`, a dropdown of Duplicate, Invalid, Out of scope, Other; `details`, optional but required for Other; "The student sees the reason and these details", FB-17, CR-16) · Start work (optional note) · Mark resolved (note, optional proof photo). After a failed submit the page is shown again with that form open and its errors (fields from `console/action_fields.html`); if the action is no longer possible (for example another admin acted first), the error is shown above the action bar instead.
 - **Add note** (public or internal; open statuses and Resolved, `03` §2). The Super Admin also sees **Reassign** from Sprint 4, as its own card below Add note, on Submitted and Under review complaints only: a `<details>` form with the new department (active departments except the current one; help "Currently: <department>. The complaint returns to Submitted in the new department.") and a required reason ("The student and the new department's admins are notified."). The category is not changed (D2).
-- History: a Reject entry shows the reason label and the details.
+- History: a Reject entry shows the reason label and the details. Once the complaint is rated, the history ends with "Rated <n> ★" by the reporter at the rating's time, with the comment as its note (from the `Rating` row; Rate writes no `ComplaintUpdate`, Sprint 5).
 - The Super Admin can use every action on every department's complaints (C-13).
 - R: Complaint, Attachment, ComplaintUpdate, User. W: per `03_workflow.md` section 4.
 
@@ -154,6 +162,7 @@ Two steps on one URL, so files are uploaded only once (`03_workflow.md` §6). St
 
 - Shows: page sub (department and "students who filed complaints in your department", or "All students", and the number); table (name, student ID, email, complaints count, open count, account state badge `badge-<state>`), ordered by name; search `?q=` (name, student ID, email). Counts cover the complaints in the viewer's scope: own department for a Dept Admin (VR-02), all for the Super Admin.
 - Dept Admin sees students who filed complaints in their department, read-only. Super Admin sees all students.
+- With `q` set: the search results title, sub and tabs (Search above); never redirects.
 - Buttons: name → A-05.
 - R: User, Complaint.
 
@@ -174,15 +183,25 @@ Same as S-05 and S-06.
 ### SA-01 Reports
 `console:reports` · `console/reports.html`
 
-- Shows: cards (Total open, Overdue, Average resolution time, Average rating, Active students); Department scorecard; Hotspot locations; Recently suspended users; charts (by department, monthly trend, resolution time per department).
-- Filter: date range.
-- Built in Sprint 5.
-- R: Complaint, Rating, User, Department.
+Super Admin only (`02` §2). Built in Sprint 5 (C-14, CR-17); every figure is defined in `02` §4 (A-01 charts, SA-01 period rule) and calculated by the functions in `console/reports.py`.
+
+- Shows: page sub "All departments · <from> to <to>"; date filter (`filters`): **From** (`from`), **To** (`to`), **Apply**, and a **Last 6 months** link back to the default range (`ReportPeriodForm`; a refused range shows its error and the default range).
+- Cards (`card-stat`; each caption says "now" or "in period"):
+  - **Total open** → A-02 (open statuses, the default), caption "now · across <n> departments";
+  - **Overdue** → A-02 `?overdue=1`, caption "now · past the due date";
+  - **Average resolution time** ("<n.n> days", or "–"), caption "<n> resolved in period"; no link;
+  - **Average rating** ("<n.n>", or "–"), caption "<n> rating(s) in period"; no link;
+  - **Active students** → SA-02 `?role=student&state=active`, caption "now · <n> suspended".
+- Tables: **Department scorecard** (department, open, overdue, avg days to resolve, avg rating, reopened; open and overdue now, the rest in the period); **Hotspot locations** (location, complaints, top category, last reported; in period, top 5); **Recently suspended users** (heading note "Currently suspended · not filtered by date"; name → A-05 for a student or SA-03 for an admin, student ID, complaints filed; "–" for an admin; top 5, latest first).
+- Charts (in period): **By department** (bars, "Complaints submitted in the period."), **Monthly trend** (two columns per month, Submitted and Resolved, with a legend), **Resolution time per department** (bars "<n.n> d" or "–", "Average days from submitted to resolved; – = nothing resolved in the period.").
+- Sidebar link **Reports** (Super Admin) is enabled from Sprint 5.
+- R: Complaint, ComplaintUpdate (reopen actions), Rating, User, Department.
 
 ### SA-02 Users
 `console:user_list` · `console/user_list.html`
 
 - Shows: "All accounts · <n> users"; table (name, email, role, department, account state badge, joined), ordered by role then name; filters (GET parameters, combined): `role`, `department`, `state` (account state), `q` (name, student ID, email).
+- With `q` set: the search results title, sub and tabs (Search above, Users tab); never redirects.
 - Buttons: **Add admin** (`console:user_create`, opens SA-03 empty) · row → A-05 (students) or SA-03 (admins).
 - R: User.
 

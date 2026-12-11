@@ -2,12 +2,17 @@
 {% block title %}Complaint queue{% endblock %}
 {% block content %}
 {# A-02 Complaint queue: own department (all for the Super Admin, VR-02). Filters are GET parameters. #}
+{% if tabs %}
+  {# Top-bar search (C-18, Sprint 5): results head and tabs instead of the title (docs/04 Search). #}
+  {% include "console/search_tabs.html" %}
+{% else %}
 <div class="page-head">
   <div>
     <h1 class="page-title">Complaint queue</h1>
     <p class="page-sub">{% if user.is_super_admin %}All departments{% else %}{{ user.department.name }}{% endif %} · {{ complaints|length }} complaint{{ complaints|length|pluralize }}</p>
   </div>
 </div>
+{% endif %}
 
 <form class="filters" method="get">
   <div class="form-field">

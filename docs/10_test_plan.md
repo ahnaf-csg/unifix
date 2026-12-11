@@ -64,6 +64,11 @@ Rules:
 | C-12 A-04, A-05 scope (VR-02); SA-02, SA-03 (VR-12, VR-13, D3) | TC-93 to TC-96 |
 | VR-11 account states, self-protection, sign-out on the next request (also from the console) | TC-07, TC-97 |
 | Seed: Sprint 4 additions, `TIMELINE_OFFSET_DAYS`, real confirm/reopen | TC-49, TC-98 |
+| `User.suspended_at`; seed UF-0015 (D4) and Arif on a second run (Sprint 5) | TC-99, TC-100 |
+| C-14 A-01 charts and SA-01 report functions, period rule (Sprint 5) | TC-101 to TC-105, TC-109, TC-110 |
+| C-18 search, VR-14, exact tracking ID, admin tabs (Sprint 5) | TC-106 to TC-108, TC-111 |
+| A-03 Rated history entry (Sprint 5) | TC-112 |
+| FB-21 top bar columns, empty Students and Users tabs (Sprint 5) | TC-113 |
 
 ## 3. Test Cases
 
@@ -132,7 +137,7 @@ Rules:
 | TC-56 | `complaints/tests.py` | Reporter opens S-04 with a public and an internal note | Description, file link and public note shown; internal note hidden; admin shown as "IT Services"; no person's name |
 | TC-57 | `complaints/tests.py` | Supporter, stranger and Dept Admin open S-04 | Limited view (no description, files or reporter name; "Reporter" label); 404; 403 |
 | TC-58 | `complaints/tests.py` | Open a file as reporter, supporter, stranger, signed out; open its `/media/` path | 200 with the right type and bytes; 404; 404; login redirect; 404 (NFR-03) |
-| TC-59 | `complaints/tests.py` | S-03 with own, supported and someone else's complaints; status filter; search by room and tracking ID | Own and supported (labelled) only; filter and `?q=` work; another student's ID finds nothing (VR-14) |
+| TC-59 | `complaints/tests.py` | S-03 with own, supported and someone else's complaints; status filter; search by room and tracking ID | Own and supported (labelled) only; filter and `?q=` work; another student's ID finds nothing (VR-14). Sprint 5: part of a tracking ID still lists it; the exact ID (any case) now opens S-04 (was: listed it; TC-107) |
 | TC-60 | `complaints/tests.py` | S-01 with one open, one resolved and one supported complaint | Cards 1, 1, 0, 1; recent complaints; New complaint and My complaints links enabled |
 | TC-61 | `complaints/tests.py` | Super Admin opens a complaint and the complaint list in `/django-admin/` (C-16, I-53) | 200; attachment shown as text; no Save or Delete button; a delete POST is refused (403) |
 
@@ -184,6 +189,21 @@ Existing tests whose expected values changed (CR-16): TC-49 (accepts the rating'
 | TC-96 | `complaints/tests.py` | SA-03 create with a non-NSU, taken email, no department, mismatched and common passwords; valid; Super admin with a department; edit an admin, own account, a student | Errors (VR-13, D3); admin with the temporary password; no department; saved, password unchanged; role stays super_admin; student ID saved, role stays student |
 | TC-97 | `accounts/tests.py` | State rules, deleted final, `can_manage_account()`; console Suspend while the student is signed in, then their next request to S-01, `/profile/`, `/notifications/`; Dept Admin POST, GET, unknown action, own account, delete then reactivate | Refusals; redirect to login with "Account inactive" each time, Reactivate restores; 403, 405, 404, 403; "Only suspended accounts can be reactivated." |
 | TC-98 | `complaints/tests.py` | Fresh seed and a second run | UF-0003 verified Medium due today + 2 by the Facilities admin; UF-0013 rated 4; Arif suspended and refused at login; UF-0012 Under review by the IT admin; confirm/reopen/reject through the methods; Rafiq's only unread is "UF-0003 is now Verified"; overdue UF-0007, 0002, 0011, 0014; UF-0004 due today; UF-0001 reopen by today + 2; second run adds nothing |
+| TC-99 | `accounts/tests.py` | `suspend()`, `reactivate()`, `soft_delete()` and `suspended_at` (Sprint 5, CR-17) | Suspend sets it to now; Reactivate clears it; Delete keeps it |
+| TC-100 | `complaints/tests.py` | Fresh seed and a second run (Sprint 5) | UF-0015 Resolved, Housekeeping, resolved 14 days ago, Reopen disabled with "Reopen window ended <date>" and Confirm fix enabled (D4); Arif suspended with a `suspended_at`; a second run adds nothing and keeps Arif's `suspended_at`; every other demo account active with no `suspended_at` |
+| TC-101 | `console/tests.py` | A-01 chart functions: `status_counts()`, `category_counts()`, `weekly_trend()`, `with_percent()` | Nine statuses in workflow order with zeros; categories with complaints only, most first then by name; 8 Monday-start weeks, current one last, older complaints left out; bars 100 % for the largest, columns 85 %, all 0 when empty |
+| TC-102 | `console/tests.py` | SA-01 `default_period()` and `summary_cards()` with complaints inside and outside the period | First day of the month five months back to today; Total open, Overdue and Active students ignore the period; average resolution time, its count and the average rating use it (a reopened complaint keeps its `resolved_at`); "across n departments" counts departments with an open complaint |
+| TC-103 | `console/tests.py` | `department_scorecard()`, `department_counts()`, `resolution_by_department()`, `monthly_trend()` | Scorecard by name with now and in-period columns, "Reopened" = reopen actions in the period, None where there is nothing; charts in By department order; one month per calendar month of the period with submitted and resolved |
+| TC-104 | `console/tests.py` | `hotspots()` and `suspended_users()` | Groups by building and room ignoring case and spaces, a blank room on its own; most complaints then most recent; top 5; top category ties to the most recent; currently suspended students and admins, latest first, unknown dates last, top 5 |
+| TC-105 | `console/tests.py` | Fresh seed through the report functions | The figures of mockups 01, 02 and 07, with the UF-0015 differences listed in the mockups README |
+| TC-106 | `complaints/tests.py` | `visible_complaints()`, `search_complaints()`, `search_people()`, `find_complaint()` for each role (VR-14) | A student's scope is exactly `own_and_supported()`; Dept Admin own department; Super Admin all; matches on the documented fields only; exact tracking ID in any case, `None` outside the scope |
+| TC-107 | `complaints/tests.py` | S-03 `?q=` with an own, a supported, another student's tracking ID (also lower case) | Redirect to S-04 (full or limited view); another student's ID: no redirect, "No complaints match" |
+| TC-108 | `complaints/tests.py` | A-02 `?q=` exact tracking ID as Dept Admin (own and other department) and Super Admin; A-04 and SA-02 with an exact student ID | Redirect to A-03 for own department and for the Super Admin; other department: no redirect, no rows; A-04 and SA-02 never redirect |
+| TC-109 | `complaints/tests.py` | A-01 charts as Facilities admin and Super Admin | Three chart cards with the seed numbers; Dept Admin counts own department only (VR-02); no "Sprint 5" text |
+| TC-110 | `complaints/tests.py` | SA-01 as Super Admin, Dept Admin, student; with a valid, a reversed, a future and a 25-month range | 200, 403, 403; captions "now" / "in period"; card links (Total open, Overdue, Active students `?role=student&state=active`), no link on the two averages; refused ranges show an error and the default range |
+| TC-111 | `complaints/tests.py` | Top bar and search tabs per role | Search form posts `q` to S-03 or A-02 and shows the current `q`; Dept Admin tabs Complaints (n) and Students (n), Super Admin also Users (n), counts as on each page; no tabs without `q`; Reports sidebar link enabled; no "Sprint 5" or `link-disabled` left; favicon linked |
+| TC-112 | `complaints/tests.py` | A-03 history of a rated complaint | Last entry "Rated 4 ★" by the reporter, with the comment |
+| TC-113 | `complaints/tests.py` | Top bar as the Facilities admin; search "chair" on A-04 and (Super Admin) SA-02; login page (FB-21) | Search form `topbar-left` before the `brand` and `topbar-right`; no `topbar-middle`, `topbar-tools` or `topbar-center`; Students (0) tab says "No students match “chair”. Student search looks at name, student ID and email." and SA-02 the Users text; no explanation without a search; login shows the brand only |
 
 ## 4. Manual Checklist (each sprint)
 
@@ -191,10 +211,10 @@ Run `python manage.py seed_demo` and `python manage.py runserver`, then for each
 
 1. Log in on the matching tab; the correct home page opens. Log in on the wrong tab; the message names the right tab (VR-15).
    Keyboard only: Tab reaches the login type tabs, arrow keys switch them, the focused tab has an outline.
-2. Every enabled sidebar link opens without an error; disabled links show the sprint they arrive in.
+2. Every sidebar link opens without an error (from Sprint 5 no link is disabled).
 3. Opening another role's page gives 403.
 4. Profile: save name and phone; change password; log out.
-5. Top bar: NSU logo and UniFix wordmark centred together as one unit on one centre line, left zone empty, tools right. Check at 1440, 1280, 1024 and 900 px: the tools never overlap the centre group.
+5. Top bar (FB-21): search on the left, NSU logo and UniFix wordmark exactly centred as one unit, bell, user menu and Log out on the right; signed-out pages show the centred brand only. Check at 1920, 1440, 1280, 1024, 1000, 999, 900, 640, 639, 414, 375 and 320 px as `fac.admin` (longest role line), the Super Admin and `sakib.hossain`, at rest and with the search focused: the brand stays centred, nothing overlaps or is clipped, no sideways scroll. Steps: from 1200 px the full bell and role line; 1000–1199 px bell icon, name only; 640–999 px search icon (widens on focus), avatar only; below 640 px brand on row 1, search and tools on row 2.
 6. Repeat at phone width (375 px): no horizontal page scroll, search shows as an icon, sidebar scrolls sideways.
 7. Error pages: open another role's page (403) and a missing URL (404). The 404 page only shows with `DEBUG=False`; run `python manage.py runserver --insecure` so the CSS still loads, then set `DEBUG=True` again.
 8. Super Admin only: `/django-admin/` opens and lists users, departments and categories (and, from Sprint 2, read-only complaints and notifications).
@@ -224,12 +244,22 @@ From Sprint 3 (fresh database, `seed_demo`):
 From Sprint 4 (fresh database, `seed_demo`):
 
 25. As Rafiq: S-01 shows UF-0001 with Confirm fix and Reopen ("Confirm or reopen by <today + 2>") and UF-0005 with Rate; the bell shows 1. On UF-0001, Reopen without a reason keeps the form open with an error; with a reason it becomes Reopened and the IT admin gets "UF-0001 was reopened by the student: …".
-26. **Test only — never in a demo; reset the DB afterwards.** **Reopen window ended (D4):** the seed has no Resolved complaint past its window, so make one: `python manage.py shell -c "from complaints.models import Complaint; from django.utils import timezone; from datetime import timedelta; Complaint.objects.filter(tracking_id='UF-0001').update(resolved_at=timezone.now() - timedelta(days=9))"`. S-04 and S-01 show Confirm fix and a disabled Reopen with "Reopen window ended <date>". Confirm fix still closes it. Reset the database afterwards (delete `db.sqlite3` and `media/`, `migrate`, `seed_demo`).
+26. **Reopen window ended (D4):** from Sprint 5 the seed has one: log in as Sakib Hossain (`sakib.hossain@northsouth.edu`). S-01 and S-04 for UF-0015 show Confirm fix and a disabled Reopen with "Reopen window ended <date>". Confirm fix still closes it; reset with `seed_demo` on a fresh database afterwards.
 27. On UF-0005: Rate 4 stars with a comment; the Rate button is replaced by "Your rating"; the Facilities admin's bell goes up by one.
 28. As `fac.admin@northsouth.edu`: A-01 shows 0 / 1 / 2 / 0 / 4.0; every card opens an A-02 list with exactly that many rows (Resolved this week: `?status=all&resolved=week`). Students shows Ayesha, Rafiq and Zubair only; Rafiq's record shows Facilities complaints only, no buttons; Arif's record gives 404.
 29. As `it.admin@northsouth.edu` on UF-0012: Reject → the reason dropdown; Other without details is refused; Duplicate with details rejects it, and the student sees "UF-0012 was rejected: Duplicate: …".
 30. As the Super Admin: A-01 shows 2 / 2 / 4 / 1 / 4.0. On UF-0010 Reassign to IT Services with a reason: it is Submitted in IT, the student and the IT admin are notified. Users: filter by role, department and state; Arif is Suspended. Add admin with a temporary password, then log in as that admin on the Staff tab. Suspend a student who is signed in in another browser: their next click goes to the login page with "Account inactive". Your own account has no Suspend or Delete button and its role cannot be changed.
 31. Repeat 25, 28 and 30 at 375 px: no sideways page scroll; tables scroll inside their cards.
+
+From Sprint 5 (fresh database, `seed_demo` run twice: the second run reports 0 new complaints and 0 new Sprint 4 steps):
+
+32. As `fac.admin@northsouth.edu`: A-01 shows three charts under the tables: By status (Verified 1, In progress 1, Closed 2, Reopened 1, the rest 0), By category (Electrical 2, then Air conditioning, Furniture, Plumbing 1), Weekly trend (8 weeks, the numbers above the columns). No "Sprint 5" text anywhere.
+33. Top-bar search "Rafiq": "Search results for “Rafiq”", tabs Complaints (2) and Students (1); each tab shows that many rows. Search `uf-0003`: A-03 opens. Search `UF-0001` (IT): no rows (VR-02).
+34. As the Super Admin: Reports in the sidebar opens SA-01: Total open 9 ("now · across 3 departments"), Overdue 4, Average resolution time 5.8 days ("5 resolved in period"), Average rating 4.0, Active students 9 ("now · 1 suspended"); Arif Mahmud under Recently suspended users. From after To, To in the future and a range over 24 months each show an error and the last 6 months. Search "admin": three tabs, Users (5).
+35. As the Super Admin on A-03 UF-0013: the history ends with "Rated 4 ★" by Zubair Ahmed and the comment.
+36. As Sakib Hossain: S-01 Awaiting 1 with UF-0015 (item 26); search `uf-0002` (supported) opens its limited S-04; search `UF-0001` finds nothing.
+37. Top bar at 1000, 900, 700 and 640 px: one row, search and bell as icons, no overlap with the wordmark; focusing the search widens it. Below 640 px the tools move to a second row.
+38. Repeat 32, 34 and 36 at 375 px: no sideways page scroll; charts fit their cards; stat cards two per row.
 
 ## 5. Planned for Later Sprints
 
@@ -238,4 +268,4 @@ From Sprint 4 (fresh database, `seed_demo`):
 | 2 | VR-01 (limited view, role/department actor names, 404 for others, private files), VR-07 (type, content match, 15 MB, 5 files), VR-08, VR-09 (own, twice, not open), duplicate rule and two-step S-02 (`03` §6), C-04 routing, `submit()` history and notifications, `can_view_complaint()`, S-01 and S-03 lists and filters, Sprint 2 seed data. Test cases TC-36 onwards are added here with the code. |
 | 3 | VR-02, VR-03, VR-04 (reject reason, resolve note), VR-05, VR-16; workflow methods and their history and notifications (`03` §4), `allowed_actions(user)`, A-02 filters and search, A-03 action bar, console files, notifications list and bell, S-04 Withdraw, seed on the real methods. Test cases TC-62 onwards are added here with the code. |
 | 4 | VR-04 (reopen reason), VR-06, VR-10, VR-12, VR-13 (SA-03), VR-14 (A-04/A-05 scope). Done: TC-83 to TC-98 |
-| 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts |
+| 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts, `suspended_at`, seed UF-0015 (D4), A-03 Rated entry: TC-99 to TC-113 (CR-17; TC-113 from FB-21), written in Sprint 5 |

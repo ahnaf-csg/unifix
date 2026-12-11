@@ -3,6 +3,10 @@
 {% block content %}
 {# A-04 Students (C-12). Dept Admin: students who filed in their department, read-only, counts in that #}
 {# department only (VR-02). Super Admin: all students. No gender anywhere (VR-16). #}
+{% if tabs %}
+  {# Top-bar search (C-18, Sprint 5): results head and tabs instead of the title (docs/04 Search). #}
+  {% include "console/search_tabs.html" %}
+{% else %}
 <div class="page-head">
   <div>
     <h1 class="page-title">Students</h1>
@@ -12,6 +16,7 @@
     </p>
   </div>
 </div>
+{% endif %}
 
 <form class="filters" method="get">
   <div class="form-field">
@@ -44,7 +49,12 @@
       </table>
     </div>
   {% else %}
-    <p class="text-muted">No students match.</p>
+    {# FB-21: with a search, say what it looks at, so an empty Students tab does not look broken. #}
+    {% if query %}
+      <p class="text-muted">No students match “{{ query }}”. Student search looks at name, student ID and email.</p>
+    {% else %}
+      <p class="text-muted">No students match.</p>
+    {% endif %}
   {% endif %}
   {% if not user.is_super_admin %}
     <p class="form-help section">Read-only. Counts cover complaints in {{ user.department.name }} only.</p>

@@ -476,3 +476,28 @@ class ConsoleAccountStateTests(TestCase):
         response = self.client.post(self.state(it_admin, "reactivate"), follow=True)
         self.assertContains(response, "Only suspended accounts can be reactivated.")
         self.assertEqual(User.objects.get(pk=it_admin.pk).account_state, "deleted")
+
+
+class SuspendedAtTests(TestCase):
+    """TC-99: User.suspended_at (Sprint 5, CR-17; docs/03 §4, docs/05 §3)."""
+
+    def test_tc99_suspend_sets_reactivate_clears_delete_keeps_suspended_at(self):
+        from datetime import datetime, timezone as dt_timezone
+        from unittest import mock
+
+        user = make_user("s@northsouth.edu")
+        self.assertIsNone(user.suspended_at)
+        moment = datetime(2026, 12, 1, 9, 30, tzinfo=dt_timezone.utc)
+        with mock.patch("django.utils.timezone.now", return_value=moment):
+            user.suspend()
+        user.refresh_from_db()
+        self.assertEqual((user.account_state, user.suspended_at), ("suspended", moment))
+        user.reactivate()
+        user.refresh_from_db()
+        self.assertEqual((user.account_state, user.suspended_at), ("active", None))
+        user.suspend()
+        stamped = User.objects.get(pk=user.pk).suspended_at
+        self.assertIsNotNone(stamped)
+        user.soft_delete()
+        user.refresh_from_db()
+        self.assertEqual((user.account_state, user.suspended_at), ("deleted", stamped))

@@ -23,17 +23,42 @@ unifix/                 Django project settings and root urls
 accounts/               User model, login, register, profile, user records
 accounts/permissions.py Role mixins and decorators, complaint access helpers `get_complaint_for_user()`
                         and `has_full_view()`, and `can_manage_account()` (Sprint 4); the one place for
-                        permission checks
+                        permission checks. Sprint 5 (CR-17): the complaint scopes move here from the views,
+                        `own_and_supported(user)` (a student's own and supported complaints, from
+                        `complaints/views.py`) and `visible_complaints(user)` (student: exactly
+                        `own_and_supported(user)`; Dept Admin: own department; Super Admin: all, VR-01,
+                        VR-02, VR-14; from `console/views.py`)
 complaints/             Models: Department, Category, Complaint, Attachment, ComplaintUpdate, Support, Rating;
                         student-facing views (URL namespace `student`); `complaints/forms.py` (S-02 forms;
                         `ReopenForm` and `RateForm` for S-04, Sprint 4)
+complaints/search.py    C-18 search (Sprint 5, CR-17), plain functions reused by every list page:
+                        `search_complaints(complaints, query, people=False)` (tracking ID, title, room;
+                        with `people=True` also reporter name, student ID, email), `search_people(users,
+                        query)` (name, student ID, email; moved from `console/views.py`),
+                        `find_complaint(user, query)` (the complaint whose tracking ID equals `query`,
+                        any case, among `visible_complaints(user)`, else `None`)
 complaints/management/commands/seed_demo.py
                         Demo data command (`python manage.py seed_demo`)
 notifications/          Notification model, list and mark-all-read views (`views.py`, `urls.py`),
                         `context_processors.py` (`unread_count`: the bell count on every page)
-console/                Admin-side views (dashboard, queue, actions, students, users, reports);
+console/                Admin-side views (dashboard, queue, actions, students, users, reports; Sprint 5:
+                        `search_tabs(user, query, current)` builds the admin search results tabs, each
+                        with the row count of its page for `query` under that page's default filters);
                         `console/forms.py` (action forms: verify, reject, start work, resolve, note, reassign;
-                        `UserCreateForm` and `UserEditForm` for SA-03)
+                        `UserCreateForm` and `UserEditForm` for SA-03; `ReportPeriodForm` for SA-01, Sprint 5:
+                        fields `from` and `to`, the range rules of `02` §4)
+console/reports.py      A-01 charts and SA-01 reports (Sprint 5, CR-17): plain functions that take a
+                        complaint queryset (and dates) and return dicts or lists of dicts, so other
+                        callers can reuse them. A-01: `status_counts(complaints)`,
+                        `category_counts(complaints)`, `weekly_trend(complaints, today, weeks=8)`.
+                        SA-01: `default_period(today)`, `summary_cards(complaints, students, start, end)`,
+                        `department_scorecard(complaints, departments, start, end)`,
+                        `hotspots(complaints, start, end, limit=5)`, `suspended_users(users, limit=5)`,
+                        `department_counts(complaints, departments, start, end)`,
+                        `monthly_trend(complaints, start, end)`,
+                        `resolution_by_department(complaints, departments, start, end)`. Helper
+                        `with_percent(rows, top=100)` adds each row's bar length (`STATUS_ORDER`: the
+                        By status order). Definitions in `02` §4
 templates/              base.html, 403.html, 404.html, partials/, accounts/, student/, console/, notifications/
 templates/partials/     topbar.html, sidebar.html, messages.html, status_badge.html, avatar.html
 templates/console/      dashboard.html, queue.html, complaint_detail.html, action_fields.html (fields and
@@ -41,10 +66,13 @@ templates/console/      dashboard.html, queue.html, complaint_detail.html, actio
                         with `url_name="console:attachment"`. Sprint 4: dashboard_table.html (one A-01
                         complaint table), student_list.html, student_detail.html, user_list.html,
                         user_form.html, account_actions.html (Suspend / Reactivate / Delete buttons, shared
-                        by A-05 and SA-03)
+                        by A-05 and SA-03). Sprint 5: reports.html (SA-01), chart_bars.html (one bar chart:
+                        `rows` of label, value, percent), chart_columns.html (one column chart, one or two
+                        series), search_tabs.html (the admin search results tabs)
 static/css/unifix.css   Single stylesheet (design tokens at the top)
-static/js/unifix.js     Small helpers only (form toggles, file previews, charts)
+static/js/unifix.js     Small helpers only (form toggles, file previews); charts use no JavaScript (CR-15)
 static/img/nsu_logo.png NSU logo shown in the top bar
+static/img/favicon.svg  Browser tab icon (Sprint 5): white "U" on an NSU Navy rounded square
 static/img/avatars/     male.svg, female.svg, neutral.svg (CR-13, VR-16)
 media/                  Uploaded files (not committed to Git)
 docs/                   These documents
@@ -68,13 +96,14 @@ Authentication uses Django's `AllowAllUsersModelBackend`; the login form's `conf
 | `role` | CharField choices | `student`, `dept_admin`, `super_admin` |
 | `department` | FK → Department, null | Required for `dept_admin`; empty otherwise |
 | `account_state` | CharField choices | `active`, `suspended`, `deleted`; default `active` |
+| `suspended_at` | DateTime, null | Sprint 5 (CR-17, SA-01 Recently suspended users): set to now by `suspend()`, cleared by `reactivate()`, kept by `soft_delete()`. NULL for accounts suspended before the field existed (date unknown; sorted last). Migration `accounts/0003` |
 | `gender` | CharField choices | Optional (CR-13): `male` (Male), `female` (Female), `other` (Other), `prefer_not_to_say` (Prefer not to say); default `prefer_not_to_say`. Visible only to its owner (VR-16); not shown, filtered or reported anywhere else, including the Django admin list and filters |
 | `is_active` | Boolean (built-in) | `False` when `account_state` is not `active` |
 | `is_staff`, `is_superuser` | Boolean (built-in) | `True` only for `super_admin` (Django admin access, C-16) |
 | `date_joined` | DateTime (built-in) | Auto |
 
 Methods: `is_student()`, `is_dept_admin()`, `is_super_admin()`, `can_view_complaint(complaint)`, `can_act_on_complaint(complaint)`, `suspend()`, `reactivate()`, `soft_delete()`.
-Account state methods (C-12, Sprint 4) each check the starting state and raise `ValidationError` otherwise: `suspend()` active → suspended; `reactivate()` suspended → active; `soft_delete()` active or suspended → deleted. A deleted account is final in the console (no Reactivate); only the Django admin can change it back (`07`). Who may call them (VR-12) is checked by `can_manage_account(actor, user)` in `accounts/permissions.py`: `True` only when the actor is the Super Admin and `user` is not the actor's own account, so a Super Admin cannot suspend, delete or change the role of their own account.
+Account state methods (C-12, Sprint 4) each check the starting state and raise `ValidationError` otherwise: `suspend()` active → suspended (and `suspended_at` = now, Sprint 5); `reactivate()` suspended → active (and `suspended_at` = NULL); `soft_delete()` active or suspended → deleted (`suspended_at` kept). A deleted account is final in the console (no Reactivate); only the Django admin can change it back (`07`). Who may call them (VR-12) is checked by `can_manage_account(actor, user)` in `accounts/permissions.py`: `True` only when the actor is the Super Admin and `user` is not the actor's own account, so a Super Admin cannot suspend, delete or change the role of their own account.
 Property: `avatar_kind`: `male`, `female` or `neutral` (for `other` and `prefer_not_to_say`). Templates show it only for the signed-in user's own avatar; everyone else is shown as `neutral` (VR-16).
 `can_act_on_complaint(complaint)` is `True` for a Dept Admin of the complaint's department and for the Super Admin (any department); otherwise `False` (VR-02, C-13).
 `can_view_complaint(complaint)` is `True` for the reporter, a supporter (limited view, VR-01), a Dept Admin of the complaint's department (VR-02) and the Super Admin; otherwise `False`. Which view a student gets (full or limited) is decided by whether they are the reporter.
@@ -261,8 +290,8 @@ Priority text: `pri-high` (red), `pri-medium` (amber), `pri-low` (muted grey).
 
 | Component | Classes |
 |---|---|
-| Layout | `topbar`, `topbar-left`, `topbar-center`, `topbar-right`, `sidebar`, `sidebar-label`, `sidebar-link`, `sidebar-link-active`, `main`, `breadcrumb`, `page-title`, `page-sub`, `row` |
-| Top bar | `brand` (centre group: NSU logo + UniFix wordmark), `topbar-logo` (NSU logo inside `brand`), `topbar-search`, `bell`, `bell-count`, `user-menu`, `avatar` |
+| Layout | `topbar` (grid: left 1fr, brand, right 1fr; FB-21), `topbar-left` (the search form, left column), `topbar-right` (bell and user menu, right column), `sidebar`, `sidebar-label`, `sidebar-link`, `sidebar-link-active`, `main`, `breadcrumb`, `page-title`, `page-sub`, `row` |
+| Top bar | `brand` (centre column: NSU logo + UniFix wordmark), `topbar-logo` (NSU logo inside `brand`), `topbar-search`, `bell`, `bell-count`, `user-menu`, `avatar` |
 | Cards | `card`, `card-stat`, `stat-label`, `stat-value`, `stat-note` |
 | Buttons | `btn`, `btn-primary`, `btn-danger`, `btn-sm` (disabled buttons use the `disabled` attribute) |
 | Forms | `form-field`, `form-help`, `form-error` |
@@ -272,7 +301,8 @@ Priority text: `pri-high` (red), `pri-medium` (amber), `pri-low` (muted grey).
 | Page structure (Sprint 2) | `page-head` (title + main button), `section` (top spacing), `card-wide`, `card-head`, `table-scroll` (tables scroll inside the card), `list-item` |
 | Complaint pages (Sprint 2) | `steps` (S-02 progress), `match` (duplicate summary), `readonly-value`, `file-list` (chosen files), `next-steps`, `filters` (S-03), `details` (S-04 facts), `description`, `file-grid` (S-04 files), `timeline`, `timeline-note` |
 | Sprint 4 | `card-link` (A-01 stat card that links to A-02), `page-actions` (buttons beside a page title: S-04, A-05), `item-actions` (buttons under an S-01 list item), `form-card` (SA-03 form width), `field-label` (label of a field group, e.g. the stars), `rating-input` (S-04 1–5 stars as radio buttons styled as buttons), `badge-active`, `badge-suspended`, `badge-deleted` |
-| Console and notifications (Sprint 3) | `action-bar` (A-03 buttons), `action` (one button with its hint), `action-form` (one `<details>` inline form; also S-04 Withdraw), `action-hint` (why a button is disabled), `reporter-card`, `reporter-card-person` (avatar + name), `link-disabled` (a link to a page from a later sprint), `row-overdue` (A-02 row), `filter-check` (checkbox in `filters`), `timeline-internal` (internal note), `notification-unread`, `bell-dot` (gold unread dot), `avatar` (now an `<img>` of the SVG avatar) |
+| Sprint 5 (CR-17) | Charts (`console/chart_bars.html`, `console/chart_columns.html`): `chart-bars` (bar chart grid), `bar-label`, `bar-track`, `chart-bar` (the bar; width from its percent), `bar-value` (the number), `chart-columns` (column chart), `chart-col` (one period), `col-plot`, `col-bar` (one column; height from its percent), `col-bar-alt` (second series, teal), `col-value`, `col-label`, `chart-legend`, `legend-key`, `legend-key-alt`. Search tabs (`console/search_tabs.html`): `tab-list` and `tab` reused as links, the current tab with `aria-current="page"`. Top bar (FB-19): no new class. The mockups (`mockups/final/mockup.css`, unchanged) call `chart-bar` and `chart-col` just `bar` and `col`; the app uses the prefixed names (§1) |
+| Console and notifications (Sprint 3) | `action-bar` (A-03 buttons), `action` (one button with its hint), `action-form` (one `<details>` inline form; also S-04 Withdraw), `action-hint` (why a button is disabled), `reporter-card`, `reporter-card-person` (avatar + name), `link-disabled` (retired in Sprint 5: every page exists, so the class and its rule are removed), `row-overdue` (A-02 row), `filter-check` (checkbox in `filters`), `timeline-internal` (internal note), `notification-unread`, `bell-dot` (gold unread dot), `avatar` (now an `<img>` of the SVG avatar) |
 
 ## 6. Design Tokens (top of `unifix.css`)
 
@@ -311,3 +341,5 @@ Demo accounts: one Super Admin, one Dept Admin per department, about 10 students
 `seed_demo` grows by sprint: Sprint 1 seeds departments, categories and accounts; Sprint 2 adds complaints in every status, with supporters, history rows, notifications and small generated sample files, all dated relative to the day the command runs (so overdue examples stay overdue). Until the Sprint 3 action methods exist, the seed writes these rows directly to match `03` §4; from Sprint 3 it calls the real methods (`start_review`, `verify`, `reject`, `start_work`, `resolve`, `withdraw`, `add_note`), and from Sprint 4 also `confirm()` and `reopen()`, so no direct writes remain. Each step runs with the clock set to the step's time (`clock_at()` in the command), so every time stamp, notification and "reopen by" date matches; the resolved projector complaint (NAC 512) has a proof-of-fix photo. Running the command again adds nothing.
 
 Sprint 4 (CR-16): the original timeline is placed `TIMELINE_OFFSET_DAYS` (4) days further back (every "days ago" + 4, every due date − 4), so a fresh seed shows the data four days after those events, as the final mockups do. Then, on the day the command runs: Rafiq Hasan's existing notifications are marked read (as if he had pressed Mark all as read); **UF-0012** gets Start review by the IT Services admin; **UF-0013** is rated 4 stars by its reporter ("Fixed the same day. Thank you."); **Arif Mahmud** is suspended with `suspend()`; **UF-0003** is verified by the Facilities admin (Medium, due today + 2). The litter complaint is rejected as `invalid`, with its sentence as the details.
+
+Sprint 5 (CR-17): **UF-0015** "Overflowing bin at the library entrance" (Housekeeping, Waste & bins, Library, room "Entrance", reporter Sakib Hossain, no files) is submitted 20 days before the seed day, reviewed, verified (Low), started and resolved 14 days before it, through the real methods with the offset as above. It is the Resolved complaint already past its 7-day window, so D4 (Confirm fix enabled, Reopen disabled with "Reopen window ended <date>") can be shown without a shell. `make_user()` resets every demo account to active with `suspended_at` cleared, except Arif Mahmud while he is suspended: he is suspended once with `suspend()`, with the clock 25 minutes back, and a second run leaves him and his `suspended_at` unchanged.
