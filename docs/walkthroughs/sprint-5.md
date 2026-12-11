@@ -143,20 +143,24 @@ Likely questions:
 
 ### FB-21 browser review (Ahnaf, Dec 2026), fixed under CR-17
 
-**1. Top bar layout.** The old grid was `1fr / auto / 1fr`: an empty left third, the brand centred, and the tools squeezed into the right third. With a long role line ("Department admin · Facilities Management") the search box slid under the bell at about 1000–1900 px.
+**1. Top bar layout.** The old grid was `1fr / auto / 1fr` with an empty left third, the brand centred, and search, bell and user menu squeezed into the right third. With a long role line ("Department admin · Facilities Management") the search box slid under the bell at about 1000–1900 px. A first fix put the brand on the left (brand | search | tools); Ahnaf rejected it in review, because the NSU identity should stay centred (CR-11 amended, CR-14). The final layout keeps the three equal-sided columns but uses the empty left zone for the search.
 
-- `templates/partials/topbar.html`: the empty `topbar-left` div and the `topbar-center` wrapper are gone. The grid children are now `<a class="brand">`, `<form class="topbar-middle" role="search">` and `<div class="topbar-tools">` (bell and user menu). Signed-out pages have the brand only.
-- `static/css/unifix.css` §4: `.topbar { grid-template-columns: auto minmax(0, 1fr) auto; }`. "auto" columns always get their full width; `minmax(0, 1fr)` takes what is left and may shrink to 0, so only the search shrinks and the tools can never be overlapped. `.topbar-middle` is centred in its column with `max-width: 520px`. The brand has `white-space: nowrap` so its subtitle cannot wrap. Left padding 22 px puts the logo in line with the sidebar links' text.
-- §13a, 640–999 px: the search form moves to the right of its column as a 36 px icon; `.topbar-middle:focus-within` makes it fill the column. The bell is an icon and the number; the user menu shows the avatar only. The old "hide the user menu while searching" rule is no longer needed, because the tools have their own column.
-- Below 640 px the bar is a wrapping flex row (`flex-wrap: wrap; justify-content: flex-end`, brand `margin-right: auto`), and the subtitle hides. At 375 px the logo, wordmark, search icon, bell, avatar and Log out fit on one row; while the search is open (`flex: 1 0 160px`), or on a 320 px screen, the tools wrap to a second row.
+- `templates/partials/topbar.html`: in left-to-right order, `<form class="topbar-left" role="search">`, `<a class="brand">`, `<div class="topbar-right">` (bell and user menu). The `topbar-center` wrapper is gone; the brand is the centre grid item itself. Signed-out pages have the brand only.
+- `static/css/unifix.css` §4: `.topbar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }`. The two side columns are always equal, so the "auto" brand column is exactly in the middle. `.brand { grid-column: 2; }` keeps it there on the login page too, where it is the only item. `.topbar-left` is `width: 100%; max-width: 420px`, so the search is the first thing to give way. In `.topbar-right` the bell, avatar and Log out have `flex-shrink: 0`; only the name and role text may shrink, and the role line ends in "…" (`text-overflow: ellipsis`) as a safety net.
+- §13a, steps measured, not guessed. The measuring script sets each width and reads where the elements are. With `fac.admin` the full right zone is 467 px and stops being cut off at about 1150 px. Wide therefore starts at 1200 px (a 45 px gap to the brand there).
+  - `max-width: 1199px` (medium): search up to 320 px, bell icon and number, role line hidden. The right zone is then 273 px, with at least 139 px to spare at 1000 px.
+  - `max-width: 999px` (small): the search is a 36 px icon and `.topbar-left:focus-within` widens it to fill its column; avatar only; Log out stays.
+  - `max-width: 639px` (phone): the grid becomes `minmax(0, 1fr) auto` with the brand on row 1 across both columns, and the search and tools on row 2. `.topbar-left:focus-within ~ .topbar-right .user-menu` hides the avatar and Log out while typing (`~` works because the form comes before the tools in the HTML).
+- Measured result: at every width from 320 to 1920 px, for `fac.admin`, the Super Admin, `sakib.hossain` and signed out, the brand's centre is 0 px from the page centre, with no overlap, clipping or sideways scroll.
 
 **2. Empty Students and Users tabs.** `console/student_list.html` and `user_list.html` say "No students match “<q>”. Student search looks at name, student ID and email." (Users: "User search looks at name, student ID and email.") when `q` is set and there are no rows. The text names student ID for Users too, because SA-02 uses the same `search_people()`. What it matches did not change. TC-113.
 
 **Found in the same check:** at 1024 px the Weekly trend's date labels ran into each other. `.col-label` may now wrap ("19" over "Oct") and always reserves two lines, so all columns keep one baseline.
 
 Likely questions:
-- *Why `minmax(0, 1fr)` and not `1fr`?* A plain `1fr` cannot shrink below its content's minimum width, so a long placeholder could still push the tools. `minmax(0, …)` lets it shrink to nothing.
-- *Why is the search an icon below 1000 px?* There is room for a box at 900 px now. The review asked for the icon (FB-19), and it keeps the bar calm at tablet widths.
+- *Why `minmax(0, 1fr)` and not `1fr`?* A plain `1fr` cannot shrink below its content's minimum width. A long name in the right column would then make that column wider than the left one, and the brand would no longer be centred. `minmax(0, …)` keeps both columns equal.
+- *Where do 1200 and 1000 come from?* The measured width of the right zone with the longest role line (467 px wide, 273 px in medium), not a guess. See the comment at the top of §13a.
+- *Why is the search an icon below 1000 px?* At those widths the side columns are about 240–400 px, which the tools need. The icon widens on focus (FB-19).
 
 ---
 
@@ -177,9 +181,9 @@ Likely questions:
 | TC-110 | `complaints/tests.py` | SA-01: 403 for others, captions, card links, refused ranges |
 | TC-111 | `complaints/tests.py` | top-bar form per role, tabs and counts, Reports link, no sprint labels, favicon |
 | TC-112 | `complaints/tests.py` | A-03 history ends with "Rated 4 ★" |
-| TC-113 | `complaints/tests.py` | FB-21: top bar columns, no old zone classes; empty Students and Users tabs explain what search looks at; login shows the brand only |
+| TC-113 | `complaints/tests.py` | FB-21: search form, brand and tools in that order (`topbar-left`, `brand`, `topbar-right`); empty Students and Users tabs explain what search looks at; login shows the brand only |
 
-Changed expectation: **TC-59**, where an exact tracking ID on S-03 used to list the complaint and now opens S-04 (`10` §3). No other existing test changed. (TC-111, new this sprint, now expects the form's `class="topbar-middle"`.)
+Changed expectation: **TC-59**, where an exact tracking ID on S-03 used to list the complaint and now opens S-04 (`10` §3). No other existing test changed. (TC-111, new this sprint, now expects the form's `class="topbar-left"`.)
 
 ---
 
