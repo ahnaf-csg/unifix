@@ -41,7 +41,9 @@ complaints/management/commands/seed_demo.py
                         Demo data command (`python manage.py seed_demo`)
 notifications/          Notification model, list and mark-all-read views (`views.py`, `urls.py`),
                         `context_processors.py` (`unread_count`: the bell count on every page)
-console/                Admin-side views (dashboard, queue, actions, students, users, reports);
+console/                Admin-side views (dashboard, queue, actions, students, users, reports; Sprint 5:
+                        `search_tabs(user, query, current)` builds the admin search results tabs, each
+                        with the row count of its page for `query` under that page's default filters);
                         `console/forms.py` (action forms: verify, reject, start work, resolve, note, reassign;
                         `UserCreateForm` and `UserEditForm` for SA-03; `ReportPeriodForm` for SA-01, Sprint 5:
                         fields `from` and `to`, the range rules of `02` §4)

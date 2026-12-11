@@ -68,7 +68,7 @@ Charts are static (no animation, no JavaScript): plain CSS bars, horizontal for 
 |---|---|---|
 | Total open | Open complaints; caption "now · across <n> departments", n = departments with at least one open complaint | Now |
 | Overdue | Overdue complaints (`03_workflow.md` §5) | Now |
-| Average resolution time | Mean (`resolved_at` − `created_at`) in days over complaints whose `resolved_at` is in the period, whatever their status now (a reopened complaint keeps its `resolved_at`); caption "<n> resolved in period" | In period |
+| Average resolution time | Mean (`resolved_at` − `created_at`) in days over every complaint with a `resolved_at` in the period, including ones reopened since (e.g. UF-0007; a reopened complaint keeps its `resolved_at`); caption "<n> resolved in period". The same rule gives the scorecard's Avg days to resolve, the Resolved columns of the monthly trend and the resolution chart | In period |
 | Average rating | Mean `stars` of ratings given (`Rating.created_at`) in the period | In period |
 | Active students | Students with `account_state=active`; caption "now · <n> suspended" (suspended students) | Now |
 | Scorecard: Open, Overdue | As the cards, per department | Now |
