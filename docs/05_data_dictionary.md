@@ -74,7 +74,7 @@ assistant/              C-19 chat assistant (Sprint 6, CR-18; `03` §8, `05` §8
                         only, signed-in only, JSON in and out), `intents.py` (role intents and chips,
                         session state, slot filling, field checks, read answers and cards:
                         `ROLE_INTENTS`, `role_chips(user)`, `handle(request, payload)`,
-                        `action_check(user, complaint, intent)`, `account_chips(user, person, reply)`, `other_role_intent(user, text)`, `intent_words(intent)`, `STOP_WORDS`,
+                        `action_check(user, complaint, intent)`, `account_chips(user, person, reply)`, `other_role_intent(user, text)`, `intent_words(intent)`, `words_of(text)`, `STOP_WORDS`,
                         `EXPLAIN_TOPICS`, `OPENERS`), `llm.py`
                         (`parse_message(role, text, state)` → dict or `None`; `parse_field(field,
                         choices, text)` → one choice label or `None`; `menu_lists()`; `llm_enabled()`),
