@@ -114,3 +114,18 @@ def visible_complaints(user):
     if user.is_super_admin():
         return complaints
     return complaints.filter(department_id=user.department_id)
+
+
+def student_scope(user):
+    """(students the viewer may see, complaints counted for them). A-04, A-05, C-19.
+
+    Dept Admin: students who filed in their department, counting that department's
+    complaints only (VR-02). Super Admin: every student and every complaint.
+    Moved unchanged from console/views.py in Sprint 6 (CR-18), so the chat
+    assistant uses the same scope.
+    """
+    students = User.objects.filter(role=User.Role.STUDENT)
+    if user.is_super_admin():
+        return students, Complaint.objects.all()
+    own = Complaint.objects.filter(department_id=user.department_id)
+    return students.filter(pk__in=own.values("reporter")), own

@@ -22,6 +22,7 @@ from accounts.permissions import (
     admin_required,
     can_manage_account,
     get_complaint_for_user,
+    student_scope,
     super_admin_required,
     visible_complaints,
 )
@@ -31,13 +32,14 @@ from complaints.views import send_attachment, update_detail
 
 from .forms import ACTION_FORMS, ReassignForm, ReportPeriodForm, UserCreateForm, UserEditForm
 from .reports import (
-    DUE_STATUSES,
     category_counts,
     default_period,
     department_counts,
     department_scorecard,
+    due_soon,
     hotspots,
     monthly_trend,
+    most_supported,
     overdue,
     resolution_by_department,
     status_counts,
@@ -71,13 +73,8 @@ def dashboard(request):
         "rating_count": ratings["count"],
         # Tables: oldest due date first; due today to today + 3; most students affected.
         "overdue_rows": overdue(complaints).order_by("due_date", "tracking_id")[:5],
-        "due_soon_rows": complaints.filter(
-            status__in=DUE_STATUSES, due_date__gte=today, due_date__lte=today + timedelta(days=3)
-        ).order_by("due_date", "tracking_id"),
-        "most_supported_rows": complaints.filter(status__in=Complaint.OPEN_STATUSES)
-        .annotate(supporters=Count("supports"))
-        .filter(supporters__gte=1)
-        .order_by("-supporters", "due_date", "tracking_id")[:5],
+        "due_soon_rows": due_soon(complaints, today),
+        "most_supported_rows": most_supported(complaints),
         # Charts (Sprint 5, CR-17): plain lists from console/reports.py.
         "status_rows": status_counts(complaints),
         "category_rows": category_counts(complaints),
@@ -87,20 +84,16 @@ def dashboard(request):
     return render(request, "console/dashboard.html", context)
 
 
-@admin_required
-def queue(request):
-    """A-02 Complaint queue with filters, search and sort (docs/04 A-02).
+def queue_rows(user, params):
+    """A-02 rows for `params` (GET parameters): filters, search and sort (docs/04 A-02).
 
-    All filters are GET parameters, so a filtered queue can be bookmarked. Also the
-    target of the top-bar search (C-18): an exact tracking ID the admin may see opens
-    A-03 directly, whatever the other filters say (docs/04 Search).
+    Returns (complaints, filters); `filters` holds the values the page shows in its
+    filter form: status, category, department, priority, overdue, resolved_week,
+    query, sort. Moved unchanged from queue() in Sprint 6 (CR-18), so the chat
+    assistant gives the same rows as the page. Each row has `supporters`.
     """
-    params = request.GET
     query = params.get("q", "").strip()
-    found = find_complaint(request.user, query)
-    if found:
-        return redirect("console:complaint_detail", tracking_id=found.tracking_id)
-    complaints = visible_complaints(request.user).annotate(supporters=Count("supports"))
+    complaints = visible_complaints(user).annotate(supporters=Count("supports"))
 
     status = params.get("status", "open")
     if status == "open":
@@ -110,12 +103,8 @@ def queue(request):
     else:
         status = "all"
 
-    categories = Category.objects.select_related("department")
-    departments = Department.objects.all()
-    if not request.user.is_super_admin():
-        categories = categories.filter(department_id=request.user.department_id)
     department = params.get("department", "")
-    if request.user.is_super_admin() and department.isdigit():
+    if user.is_super_admin() and department.isdigit():
         complaints = complaints.filter(department_id=department)
     category = params.get("category", "")
     if category.isdigit():
@@ -139,24 +128,46 @@ def queue(request):
     else:
         complaints = complaints.order_by("-updated_at")
 
+    filters = {
+        "status": status,
+        "category": category,
+        "department": department,
+        "priority": priority,
+        "overdue": overdue_only,
+        "resolved_week": resolved_week,
+        "query": query,
+        "sort": sort,
+    }
+    return complaints, filters
+
+
+@admin_required
+def queue(request):
+    """A-02 Complaint queue with filters, search and sort (docs/04 A-02).
+
+    All filters are GET parameters, so a filtered queue can be bookmarked. Also the
+    target of the top-bar search (C-18): an exact tracking ID the admin may see opens
+    A-03 directly, whatever the other filters say (docs/04 Search).
+    """
+    query = request.GET.get("q", "").strip()
+    found = find_complaint(request.user, query)
+    if found:
+        return redirect("console:complaint_detail", tracking_id=found.tracking_id)
+    complaints, filters = queue_rows(request.user, request.GET)
+    categories = Category.objects.select_related("department")
+    if not request.user.is_super_admin():
+        categories = categories.filter(department_id=request.user.department_id)
     return render(
         request,
         "console/queue.html",
         {
             "complaints": complaints,
-            "status": status,
+            **filters,
             "status_choices": Complaint.Status.choices,
-            "category": category,
             "categories": categories,
-            "department": department,
-            "departments": departments,
-            "priority": priority,
+            "departments": Department.objects.all(),
             "priority_choices": Complaint.Priority.choices,
-            "overdue": overdue_only,
-            "resolved_week": resolved_week,
-            "query": query,
             "tabs": search_tabs(request.user, query, "complaints"),
-            "sort": sort,
         },
     )
 
@@ -306,19 +317,6 @@ def attachment(request, tracking_id, pk):
 # --- Student records (A-04, A-05; C-12, Sprint 4) ----------------------------
 
 
-def student_scope(user):
-    """(students the viewer may see, complaints counted for them).
-
-    Dept Admin: students who filed in their department, counting that department's
-    complaints only (VR-02). Super Admin: every student and every complaint.
-    """
-    students = User.objects.filter(role=User.Role.STUDENT)
-    if user.is_super_admin():
-        return students, Complaint.objects.all()
-    own = Complaint.objects.filter(department_id=user.department_id)
-    return students.filter(pk__in=own.values("reporter")), own
-
-
 def search_tabs(user, query, current):
     """The admin search results tabs (C-18; docs/04 Search) for A-02, A-04 and SA-02.
 
@@ -426,10 +424,13 @@ def account_page(user):
     return redirect("console:user_edit", pk=user.pk)
 
 
-@super_admin_required
-def user_list(request):
-    """SA-02 Users: all accounts with role, department and state filters and search."""
-    params = request.GET
+def user_rows(params):
+    """SA-02 rows for `params` (GET parameters): role, department and state filters
+    and search, ordered by role then name (docs/04 SA-02).
+
+    Returns (users, filters) with role, department, state and query. Moved unchanged
+    from user_list() in Sprint 6 (CR-18), so the chat assistant gives the same rows.
+    """
     users = User.objects.select_related("department")
     role = params.get("role", "")
     if role in User.Role.values:
@@ -442,16 +443,20 @@ def user_list(request):
         users = users.filter(account_state=state)
     query = params.get("q", "").strip()
     users = search_people(users, query).order_by("role", "full_name")
+    return users, {"role": role, "department": department, "state": state, "query": query}
+
+
+@super_admin_required
+def user_list(request):
+    """SA-02 Users: all accounts with role, department and state filters and search."""
+    users, filters = user_rows(request.GET)
     context = {
         "users": users,
-        "role": role,
+        **filters,
         "role_choices": User.Role.choices,
-        "department": department,
         "departments": Department.objects.all(),
-        "state": state,
         "state_choices": User.AccountState.choices,
-        "query": query,
-        "tabs": search_tabs(request.user, query, "users"),
+        "tabs": search_tabs(request.user, filters["query"], "users"),
     }
     return render(request, "console/user_list.html", context)
 
