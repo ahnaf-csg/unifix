@@ -139,6 +139,7 @@ Purpose: confirm that requirements, workflow, screens, data dictionary, diagrams
 | I-113 | Sprint 5 leftovers after the `v0.6-sprint5` tag: `08` still had the version planned and CR-17 Accepted; the `07` tag row stopped at `v0.5-sprint4`; `11` status line and US-22 labels said S4/S5; CHANGELOG kept Sprint 5 under Unreleased | Low | Corrected; CHANGELOG `[0.6-sprint5]` | 07, 08, 11, CHANGELOG.md |
 | I-114 | Typed chat messages go to an outside service, which `02` did not mention | Low | NFR-03 line and a note under the message box | 02, 04, 07 |
 | I-115 | Found in the Sprint 6 handover: with no language model, Suspend and Reactivate could only be reached by typing, so chips alone did not cover every Super Admin card | Low | `student_record` and a single `find_user` match offer Suspend or Reactivate as a chip when `account_check()` allows it (TC-131) | 04, 05 |
+| I-116 | Found in the Sprint 6 live check (08, S8): the model sees only the student's intents, so "verify UF-0006 with high priority" was read as `confirm` (twice); the field check stopped it, but the reply began "Good, let's confirm the fix." instead of a refusal | Low | The model answers `none` when nothing fits; `other_role_intent()` finds another role's action named in the text and gives "That isn't something you can do here."; a typed request's opener only after its intent and fields pass the checks (TC-136) | 03, 05, 10 |
 
 ## 3. Traceability Matrix
 

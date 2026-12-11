@@ -74,7 +74,7 @@ assistant/              C-19 chat assistant (Sprint 6, CR-18; `03` §8, `05` §8
                         only, signed-in only, JSON in and out), `intents.py` (role intents and chips,
                         session state, slot filling, field checks, read answers and cards:
                         `ROLE_INTENTS`, `role_chips(user)`, `handle(request, payload)`,
-                        `action_check(user, complaint, intent)`, `account_chips(user, person, reply)`,
+                        `action_check(user, complaint, intent)`, `account_chips(user, person, reply)`, `other_role_intent(user, text)`,
                         `EXPLAIN_TOPICS`, `OPENERS`), `llm.py`
                         (`parse_message(role, text, state)` → dict or `None`; `parse_field(field,
                         choices, text)` → one choice label or `None`; `menu_lists()`; `llm_enabled()`),
@@ -391,11 +391,11 @@ The reply is `{"html": "<rendered reply>"}` (`assistant/reply.html`, with `assis
 
 **Settings** (from `.env`, `07`): `LLM_BASE_URL` (an OpenAI-compatible service; `/chat/completions` is added), `LLM_API_KEY`, `LLM_MODEL`. With any of them empty the assistant runs on chips only (`llm_enabled()` is `False`). Timeout 10 s, temperature 0, JSON reply (`response_format`; retried once without it if the service refuses it with HTTP 400).
 
-**What the language model sees** (`parse_message(role, text, state)`): the role's intents and their fields, the menu lists from `menu_lists()` (active category names, building choices, priorities, reject reasons, departments, report names, today's Dhaka date), the typed text, and `state` as `{"intent": …}` only. Never complaint descriptions, people's names from the database, other records or passwords (NFR-03). It returns `{"intent": …, "fields": {…}}`; anything else is `None` (chips fallback).
+**What the language model sees** (`parse_message(role, text, state)`): the role's intents and their fields, the menu lists from `menu_lists()` (active category names, building choices, priorities, reject reasons, departments, report names, today's Dhaka date), the typed text, and `state` as `{"intent": …}` only. Never complaint descriptions, people's names from the database, other records or passwords (NFR-03). It returns `{"intent": …, "fields": {…}}`, with intent `none` when the message fits none of the role's intents (the model must not pick the closest one); anything else is `None` (chips fallback). For `none`, an unknown intent or another role's intent, `other_role_intent(user, text)` looks for another role's intent named in the typed text by its chip or button label (`chip_label()`, whole words, ignoring case): if found, "That isn't something you can do here." with the role's chips (I-116), otherwise the chips fallback.
 
 **One waiting choice** (`parse_field(field, choices, text)`): when the assistant has asked for a choice field and the typed answer matches no choice exactly (label or value, ignoring case), the model is called once with only that field's name, its allowed choice labels and the typed text, and returns `{"value": "<one of the labels>"}` (or `""`). The value is matched against the choices again and checked with the page's form; anything else asks again with the choices as chips. Never a guess, and with the model off nothing changes.
 
-**Openers** (`OPENERS`): a reply or question may start with one short fixed line for its intent, e.g. "Got it, let's report that." or "Which room? You can skip this."; the same words every time, never written by the model.
+**Openers** (`OPENERS`): a reply or question may start with one short fixed line for its intent, e.g. "Got it, let's report that." or "Which room? You can skip this."; the same words every time, never written by the model. A typed request's opener is shown only once its intent and the fields given with it have passed the checks, so a refused request gets no opener (I-116).
 
 **Intents** (`ROLE_INTENTS`). Field names are the forms' names (`05` §2). "Card" = confirm card posting to the existing URL; "Read" = answer from the pages' functions; "Link" = a link to the page.
 

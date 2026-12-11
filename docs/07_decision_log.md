@@ -140,6 +140,7 @@
 | Super Admin acting on another department | No extra notification to that department's admins | Notify the department's admins when the Super Admin acts on their complaint |
 | Reassign and the category | Category kept on reassign (D2) | The Super Admin re-picks a category of the new department |
 | Reassign and the old department | Only the reporter and the new department's admins are notified | Also notify the old department's admins, so the complaint does not silently leave their queue (I-86) |
+| Search and spelling variants | Found in the Sprint 6 live check (08, S4): a search for "wifi" does not find "Wi-Fi" (C-18 matches the typed text inside the title, room or tracking ID, on S-03, A-02 and in the chat alike); no fix now | Also match with hyphens and spaces removed, or a short list of common variants |
 | Login protection (FB-16) | No protection beyond Django's password checks; no code this sprint | First choice: a reCAPTCHA checkbox on the login page. Fallback: lock login for a few minutes after 5 failed attempts |
 
 Instructor feedback and iteration changes are tracked in `08_iteration_log.md`.
