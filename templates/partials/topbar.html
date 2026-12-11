@@ -1,7 +1,19 @@
 {% load static %}
-{# Top bar on every page (docs/04 Layout, CR-14 NSU Navy, FB-21): a grid of three columns, #}
-{# brand | search | tools. Signed-out pages show the brand only. #}
+{# Top bar on every page (docs/04 Layout, CR-14 NSU Navy, FB-21): search left, NSU logo + #}
+{# UniFix wordmark centred, tools right. Signed-out pages show the centred brand only. #}
 <header class="topbar">
+  {% if user.is_authenticated %}
+    {# Search (C-18, Sprint 5): a GET form that opens the role's complaint list with ?q= #}
+    {# (S-03 or A-02; docs/04 Search). The lists and A-04, SA-02 show the current q here. #}
+    {% with page=request.resolver_match.view_name %}
+      <form class="topbar-left" role="search" method="get" action="{% if user.is_student %}{% url 'student:complaint_list' %}{% else %}{% url 'console:queue' %}{% endif %}">
+        <input class="topbar-search" type="search" name="q" aria-label="Search"
+               {% if page == 'student:complaint_list' or page == 'console:queue' or page == 'console:student_list' or page == 'console:user_list' %}value="{{ request.GET.q }}"{% endif %}
+               placeholder="{% if user.is_student %}Search your complaints by tracking ID, title or room{% else %}Search complaints, students, tracking IDs{% endif %}">
+      </form>
+    {% endwith %}
+  {% endif %}
+
   {# "/" sends signed-in users to their role home and everyone else to login. #}
   <a class="brand" href="/">
     <img class="topbar-logo" src="{% static 'img/nsu_logo.png' %}" alt="North South University" width="36" height="36">
@@ -9,17 +21,7 @@
   </a>
 
   {% if user.is_authenticated %}
-    {# Search (C-18, Sprint 5): a GET form that opens the role's complaint list with ?q= #}
-    {# (S-03 or A-02; docs/04 Search). The lists and A-04, SA-02 show the current q here. #}
-    {% with page=request.resolver_match.view_name %}
-      <form class="topbar-middle" role="search" method="get" action="{% if user.is_student %}{% url 'student:complaint_list' %}{% else %}{% url 'console:queue' %}{% endif %}">
-        <input class="topbar-search" type="search" name="q" aria-label="Search"
-               {% if page == 'student:complaint_list' or page == 'console:queue' or page == 'console:student_list' or page == 'console:user_list' %}value="{{ request.GET.q }}"{% endif %}
-               placeholder="{% if user.is_student %}Search your complaints by tracking ID, title or room{% else %}Search complaints, students, tracking IDs{% endif %}">
-      </form>
-    {% endwith %}
-
-    <div class="topbar-tools">
+    <div class="topbar-right">
       {# Bell (C-11): the unread number is the cue; the gold dot is an accent (CR-14). #}
       {# unread_count comes from notifications.context_processors.unread_count. #}
       <a class="bell" href="{% url 'notifications:list' %}"

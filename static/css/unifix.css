@@ -58,26 +58,31 @@ body:not(:has(> .sidebar)) > .main { max-width: 480px; margin: 40px auto; paddin
 .row > * { flex: 1 1 0; min-width: 200px; }
 
 /* ---------- 4. Top bar (docs/04 Layout, CR-14 NSU Navy, FB-21) ----------
-   Three columns on one row: brand | search | tools. The brand and the tools are
-   "auto" (always their full width); the search column is minmax(0, 1fr), so it
-   takes the space left over and is the only part that shrinks. Signed-out pages
-   have the brand only. */
+   Three columns: search | brand | tools. The two side columns are equal
+   (minmax(0, 1fr)), so the brand in the middle "auto" column is exactly centred;
+   min 0 lets the side columns shrink instead of pushing the brand. Signed-out
+   pages have the brand only, still in the middle column. */
 .topbar {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 16px;
   min-height: 64px;
-  padding: 8px 22px;  /* 22 px: the logo lines up with the sidebar links' text */
+  padding: 8px 24px;
   background: var(--navy);
   color: var(--on-navy);
 }
-/* Search column: the form is centred in the free space, at most 520 px wide. */
-.topbar-middle { justify-self: center; display: flex; width: 100%; max-width: 520px; min-width: 0; margin: 0; }
-/* Tools: bell and user menu keep their size on one line. */
-.topbar-tools { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+/* Left: the search form, at most 420 px; the first thing to shrink. */
+.topbar-left { grid-column: 1; justify-self: start; display: flex; width: 100%; max-width: 420px; min-width: 0; margin: 0; }
+.brand { grid-column: 2; }
+/* Right: bell and user menu on one line. Only the name and role text may shrink
+   (the role line ends in "…" as a safety net); nothing else gives way. */
+.topbar-right { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 14px; min-width: 0; max-width: 100%; white-space: nowrap; }
+.topbar-right > .bell, .user-menu .avatar, .user-menu form { flex-shrink: 0; }
+.user-menu, .user-menu > span { min-width: 0; }
+.user-menu > span, .user-menu small { overflow: hidden; text-overflow: ellipsis; }
 
-/* Brand: NSU logo beside the UniFix wordmark, subtitle underneath.
+/* Brand (centre): NSU logo beside the UniFix wordmark, subtitle underneath.
    align-items: center puts the logo and the text block on one centre line. */
 .brand { display: flex; align-items: center; gap: 10px; color: var(--on-navy); font-weight: bold; font-size: 18px; line-height: 1.15; white-space: nowrap; }
 .brand:hover { text-decoration: none; }
@@ -420,21 +425,17 @@ a.tab[aria-current="page"] { color: var(--primary); background: var(--primary-so
 .text-muted { color: var(--muted); }
 .text-mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); }
 
-/* ---------- 13a. Narrower screens: top bar (FB-19, FB-21) ---------- */
-@media (max-width: 999px) {
-  /* 640 to 999 px: still one row. Search shows as its magnifier icon at the right of
-     its column and widens to fill the column while it has focus (CSS :focus-within, no
-     JavaScript). The bell shows a bell icon and the number (its aria-label still says
-     "Notifications"); the user menu shows the avatar only; Log out stays. */
-  .topbar { gap: 8px; padding: 8px 12px 8px 22px; }  /* left still in line with the sidebar */
-  .topbar-tools { gap: 8px; }
-  .user-menu { padding-left: 8px; border-left: none; }
-  .user-menu > span:not(.avatar) { display: none; }  /* name and role */
-  .topbar-middle { justify-self: end; width: auto; }
-  .topbar-middle:focus-within { width: 100%; }
-  .topbar-search { width: 36px; min-width: 36px; padding: 8px 0 8px 34px; background-position: center; }
-  .topbar-search::placeholder { color: transparent; }
-  .topbar-middle:focus-within .topbar-search { width: 100%; padding-right: 10px; background-position: 10px center; }
+/* ---------- 13a. Narrower screens: top bar steps (FB-19, FB-21) ----------
+   Breakpoints measured with the longest role line (fac.admin, "Department admin ·
+   Facilities Management"): wide from 1200 px (its 467 px right zone fits from about
+   1150 px), medium 1199 to 1000 px,
+   small 999 to 640 px, phone below 640 px. */
+@media (max-width: 1199px) {
+  /* Medium: a narrower search box; the bell shows a bell icon and the number (its
+     aria-label still says "Notifications"); the user menu shows the name without the
+     role line. */
+  .topbar-left { max-width: 320px; }
+  .user-menu small { display: none; }
   .bell {
     font-size: 0;  /* hides the word "Notifications"; the number keeps its size */
     padding: 8px 10px 8px 30px;
@@ -444,14 +445,29 @@ a.tab[aria-current="page"] { color: var(--primary); background: var(--primary-so
   .bell:hover { background-color: rgba(255, 255, 255, .2); }
   .bell-count { font-size: 13px; margin-left: 0; }
 }
+@media (max-width: 999px) {
+  /* Small: search shows as its magnifier icon and widens to fill its column while it
+     has focus (CSS :focus-within, no JavaScript); the user menu shows the avatar only;
+     Log out stays. */
+  .topbar { gap: 8px; padding: 8px 12px; }
+  .topbar-right { gap: 8px; }
+  .user-menu { padding-left: 8px; border-left: none; }
+  .user-menu > span:not(.avatar) { display: none; }  /* name */
+  .topbar-left { width: auto; }
+  .topbar-left:focus-within { width: 100%; }
+  .topbar-search { width: 36px; min-width: 36px; padding: 8px 0 8px 34px; background-position: center; }
+  .topbar-search::placeholder { color: transparent; }
+  .topbar-left:focus-within .topbar-search { width: 100%; padding-right: 10px; background-position: 10px center; }
+}
 @media (max-width: 639px) {
-  /* Phones: a wrapping row instead of the grid. Logo and wordmark (no subtitle), search
-     icon, bell, avatar and Log out stay on one row when they fit; otherwise, and while
-     the search is open, the tools wrap to a second row. */
-  .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
-  .brand { margin-right: auto; }  /* brand left; search and tools right, also on a second row */
-  .brand small { display: none; }
-  .topbar-middle:focus-within { flex: 1 0 160px; }
+  /* Phone: row 1 the centred brand; row 2 the search icon left, bell, avatar and
+     Log out right. While the search is open the avatar and Log out step aside so it
+     has room to type. */
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .brand { grid-row: 1; grid-column: 1 / -1; justify-self: center; }
+  .topbar-left { grid-row: 2; grid-column: 1; }
+  .topbar-right { grid-row: 2; grid-column: 2; }
+  .topbar-left:focus-within ~ .topbar-right .user-menu { display: none; }
 }
 
 /* ---------- 13b. Phones and small tablets (NFR-05) ---------- */
@@ -465,7 +481,6 @@ a.tab[aria-current="page"] { color: var(--primary); background: var(--primary-so
   /* Phones: the logo shrinks first; search collapses to its magnifier icon. */
   .brand { gap: 8px; }
   .topbar-logo { height: 38px; }
-  .topbar { padding-left: 12px; }  /* the sidebar is now a row under the bar */
   .sidebar { display: flex; gap: 4px; overflow-x: auto; padding: 8px; }
   .sidebar-label { display: none; }
   .sidebar-link { white-space: nowrap; margin: 0; }
