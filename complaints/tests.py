@@ -1706,7 +1706,7 @@ class SearchRedirectTests(WorkflowFixtures):
 
 
 class Sprint5PageTests(TempMediaMixin, TestCase):
-    """A-01 charts, SA-01, top bar and tabs, A-03 Rated entry on the seed (TC-109 to TC-112)."""
+    """A-01 charts, SA-01, top bar and tabs, A-03 Rated entry, empty tabs on the seed (TC-109 to TC-113)."""
 
     def setUp(self):
         # In setUp, not setUpTestData: that runs before TempMediaMixin moves MEDIA_ROOT,
@@ -1773,7 +1773,7 @@ class Sprint5PageTests(TempMediaMixin, TestCase):
     def test_tc111_top_bar_search_and_tabs(self):
         self.login("rafiq.hasan@northsouth.edu")
         response = self.client.get(reverse("student:home"))
-        self.assertContains(response, f'<form role="search" method="get" action="{reverse("student:complaint_list")}">')
+        self.assertContains(response, f'<form class="topbar-middle" role="search" method="get" action="{reverse("student:complaint_list")}">')
         self.assertContains(response, 'name="q"')
         self.assertContains(response, 'href="/static/img/favicon.svg"')
         response = self.client.get(reverse("student:complaint_list"), {"q": "chair"})
@@ -1816,3 +1816,28 @@ class Sprint5PageTests(TempMediaMixin, TestCase):
         unrated = Complaint.objects.get(tracking_id="UF-0005")
         response = self.client.get(reverse("console:complaint_detail", args=[unrated.tracking_id]))
         self.assertNotIn("Rated", [entry["action"][:5] for entry in response.context["history"]])
+
+    def test_tc113_top_bar_columns_and_empty_search_tabs(self):
+        # FB-21: three top bar columns (brand | search | tools), no empty left zone.
+        self.login("fac.admin@northsouth.edu")
+        response = self.client.get(reverse("console:dashboard"))
+        self.assertContains(response, 'class="topbar-middle"', count=1)
+        self.assertContains(response, 'class="topbar-tools"', count=1)
+        for old in ["topbar-left", "topbar-center", "topbar-right"]:
+            self.assertNotContains(response, old)
+        # "chair" matches a Facilities complaint but no student: the Students tab says why.
+        response = self.client.get(reverse("console:student_list"), {"q": "chair"})
+        self.assertContains(response, ">Complaints (1)</a>")
+        self.assertContains(response, 'aria-current="page">Students (0)</a>')
+        self.assertEqual(len(response.context["students"]), 0)  # what it matches is unchanged
+        self.assertContains(response, "No students match “chair”. Student search looks at name, student ID and email.")
+        response = self.client.get(reverse("console:student_list"))
+        self.assertNotContains(response, "Student search looks at")  # no search, no explanation
+        self.login("superadmin@northsouth.edu")
+        response = self.client.get(reverse("console:user_list"), {"q": "chair"})
+        self.assertContains(response, "No users match “chair”. User search looks at name, student ID and email.")
+        # Signed-out pages show the brand only.
+        self.client.logout()
+        response = self.client.get(reverse("accounts:login"))
+        self.assertContains(response, 'class="brand"')
+        self.assertNotContains(response, 'class="topbar-tools"')
