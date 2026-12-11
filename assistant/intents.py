@@ -1116,6 +1116,8 @@ def answer_attention(request, fields, reply):
     popular = list(most_supported(complaints))
     reply.section("Most supported", complaint_rows(
         user, popular, note=lambda c: f"{c.supporters + 1} students affected"), len(popular))
+    if not popular:
+        reply.say('No open complaint has a "Me too" yet.')  # the A-01 empty text
     reply.link("Open the dashboard", reverse("console:dashboard"))
 
 
