@@ -52,7 +52,7 @@ Tracks feedback and the changes it causes, iteration by iteration, so each phase
 | FB-18 | Oct 2026 | Team (Sprint 3 build) | Students may miss in-app notifications; send email copies of key ones (Resolved, Rejected) | – (logged as optional feature OP-11) |
 | FB-19 | Nov 2026 | Team (Sprint 4 planning) | The top bar wraps to two rows at about 700–960 px | CR-17 (Sprint 5 polish pass) |
 | FB-20 | Dec 2026 | Instructor | Add an AI chatbot that can do everything the app can do, for every role | CR-18 (planned for Sprint 6) |
-| FB-21 | Dec 2026 | Ahnaf (browser review) | At about 1000–1900 px with a long role line the search box slides under the bell, and the left third of the top bar is always empty; an empty Students tab (search "chair") looks broken | CR-17 (fixed before the Sprint 5 merge) |
+| FB-21 | Dec 2026 | Ahnaf (browser review) | At about 1000–1900 px with a long role line the search box slides under the bell, and the left third of the top bar is always empty; an empty Students tab (search "chair") looks broken. Outcome: brand-left layout tried and rejected; final layout keeps the brand centred with the search in the left zone and measured width steps | CR-17 (fixed before the Sprint 5 merge) |
 
 ## 4. Change Requests
 
@@ -135,7 +135,7 @@ Goal: complete the core features: A-01 charts and SA-01 reports (C-14), top-bar 
 Feedback received: FB-13 (layout density) and FB-19 (top bar wrapping) handled in the polish pass; FB-20 (chat assistant) planned for Sprint 6 (CR-18); FB-21 (browser review: top bar overlap, empty Students tab) fixed before the merge under CR-17.
 Change requests: CR-17 (doc-first commit before coding; the resolution-time rule and `search_tabs()` were added to `02` and `05` during the build)
 Foundation touched (03/05)? yes, 03 §4 and 05 §2, §3, §5, §7 → ER diagram (`User.suspended_at`) updated
-Built / changed: `User.suspended_at` (migration `accounts/0003`); `console/reports.py` (A-01 and SA-01 figures as plain functions); `complaints/search.py` and the scopes in `accounts/permissions.py`; A-01 charts; SA-01 Reports with the "now / in period" rule and date filter; top-bar search with the exact tracking ID jump (S-03, A-02) and the admin results tabs; seed UF-0015 (D4) and Arif's suspension kept on reruns; A-03 "Rated" entry; FB-19 top bar; FB-13 spacing; favicon; sprint labels removed. FB-21 top bar grid (brand | search | tools) and empty Students and Users tabs. Tests TC-99 to TC-113 (117 in total); TC-59 updated
+Built / changed: `User.suspended_at` (migration `accounts/0003`); `console/reports.py` (A-01 and SA-01 figures as plain functions); `complaints/search.py` and the scopes in `accounts/permissions.py`; A-01 charts; SA-01 Reports with the "now / in period" rule and date filter; top-bar search with the exact tracking ID jump (S-03, A-02) and the admin results tabs; seed UF-0015 (D4) and Arif's suspension kept on reruns; A-03 "Rated" entry; FB-19 top bar; FB-13 spacing; favicon; sprint labels removed. FB-21 top bar (search left, brand centred, tools right, measured width steps) and empty Students and Users tabs. Tests TC-99 to TC-113 (117 in total); TC-59 updated
 Carried over to next iteration: Sprint 6 (`01`): chat assistant (planned C-19, CR-18), reusing `console/reports.py` and `complaints/search.py`. Keep in view: notify the old department on reassign (I-86), login protection (FB-16), OP-11
 Retrospective: (placeholder, written after the sprint review)
 

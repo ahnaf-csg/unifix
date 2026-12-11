@@ -8,13 +8,16 @@
 
 | Zone | Contents |
 |---|---|
-| Brand (`brand`, left) | NSU logo (`static/img/nsu_logo.png`, 36 px high, alt text "North South University") on a small white rounded tile (`topbar-logo`), beside the white UniFix wordmark ("UniFix", subtitle in light blue-grey: "NSU Campus Services" for students and signed-out pages, "Admin Console" for admins), vertically aligned. At the far left, roughly in line with the sidebar below it |
-| Search (`topbar-middle`, signed-in pages only) | The search form, centred in the free space between brand and tools, up to 520 px wide; it is the part that shrinks when space runs out |
-| Tools (`topbar-tools`, signed-in pages only) | Notification bell with unread count, user menu (own avatar, name, role), Log out. They keep their size and never overlap the search |
+| Left (`topbar-left`, signed-in pages only) | Search form, at most 420 px wide (320 px from 1199 px down); the first thing to shrink |
+| Centre (`brand`) | One centred unit: NSU logo (`static/img/nsu_logo.png`, 36 px high, alt text "North South University") on a small white rounded tile (`topbar-logo`), beside the white UniFix wordmark ("UniFix", subtitle in light blue-grey: "NSU Campus Services" for students and signed-out pages, "Admin Console" for admins), vertically aligned. Exactly centred on the page |
+| Right (`topbar-right`, signed-in pages only) | Notification bell with unread count, user menu (own avatar, name, role), Log out. They never overlap the brand or each other; as a safety net the role line ends in "…" rather than push anything |
 
-- Grid of three columns `auto / minmax(0, 1fr) / auto` (FB-21, Sprint 5; replaces the centred brand and empty left zone of CR-11 amended and CR-14). Login (P-01) and Register (P-02) use the same bar with the brand only.
-- From 640 to 999 px (FB-19, FB-21): one row. Search shows as its magnifier icon and widens to fill its column while it has focus (CSS `:focus-within`, no JavaScript); the bell shows a bell icon and the unread number (the word "Notifications" stays for screen readers); the user menu shows the avatar only (name and role hidden); Log out stays.
-- Below 640 px: the subtitle under the wordmark hides; logo and wordmark, search icon, bell, avatar and Log out stay on one row when they fit, otherwise (or while the search is open) the tools wrap to a second row. No sideways scroll.
+- Grid of three columns `minmax(0, 1fr) auto minmax(0, 1fr)`: the two side columns are equal, so the brand is exactly centred, and may shrink to 0 instead of pushing it (CR-11 amended, CR-14; FB-21 final layout, the left zone now holds the search). Login (P-01) and Register (P-02) show the centred brand only.
+- Steps by width, CSS only, measured with the longest role line (`fac.admin`: "Department admin · Facilities Management", right zone 467 px wide, fits from about 1150 px):
+  - **Wide, 1200 px and up:** full search box (up to 420 px); bell with the word "Notifications" and the number; avatar, name and role line; Log out.
+  - **Medium, 1000–1199 px:** search box up to 320 px; the bell becomes a bell icon and the number (the word "Notifications" stays for screen readers); name without the role line.
+  - **Small, 640–999 px (FB-19):** search shows as its magnifier icon and widens to fill its column while it has focus (CSS `:focus-within`, no JavaScript); the user menu shows the avatar only; Log out stays.
+  - **Phone, below 640 px:** row 1 the centred brand; row 2 the search icon on the left, bell, avatar and Log out on the right. While the search is open the avatar and Log out step aside so it has room. No sideways scroll.
 - The bell links to the notifications page (S-05/A-06). With unread notifications it shows their number (`bell-count`) and a gold dot (`bell-dot`); with none, no number. The count reaches every page through the context processor `notifications.context_processors.unread_count`.
 - Search (C-18, Sprint 5) is a GET form with one field `q` (`topbar-search`) that opens the role's complaint list: S-03 for students, A-02 for admins (see Search below). On those lists, and on A-04 and SA-02, it shows the current `q`.
 - The browser tab shows the UniFix favicon (`static/img/favicon.svg`, Sprint 5).
