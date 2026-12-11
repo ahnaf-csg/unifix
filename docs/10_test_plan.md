@@ -68,6 +68,7 @@ Rules:
 | C-14 A-01 charts and SA-01 report functions, period rule (Sprint 5) | TC-101 to TC-105, TC-109, TC-110 |
 | C-18 search, VR-14, exact tracking ID, admin tabs (Sprint 5) | TC-106 to TC-108, TC-111 |
 | A-03 Rated history entry (Sprint 5) | TC-112 |
+| FB-21 top bar columns, empty Students and Users tabs (Sprint 5) | TC-113 |
 
 ## 3. Test Cases
 
@@ -202,6 +203,7 @@ Existing tests whose expected values changed (CR-16): TC-49 (accepts the rating'
 | TC-110 | `complaints/tests.py` | SA-01 as Super Admin, Dept Admin, student; with a valid, a reversed, a future and a 25-month range | 200, 403, 403; captions "now" / "in period"; card links (Total open, Overdue, Active students `?role=student&state=active`), no link on the two averages; refused ranges show an error and the default range |
 | TC-111 | `complaints/tests.py` | Top bar and search tabs per role | Search form posts `q` to S-03 or A-02 and shows the current `q`; Dept Admin tabs Complaints (n) and Students (n), Super Admin also Users (n), counts as on each page; no tabs without `q`; Reports sidebar link enabled; no "Sprint 5" or `link-disabled` left; favicon linked |
 | TC-112 | `complaints/tests.py` | A-03 history of a rated complaint | Last entry "Rated 4 ★" by the reporter, with the comment |
+| TC-113 | `complaints/tests.py` | Top bar as the Facilities admin; search "chair" on A-04 and (Super Admin) SA-02; login page (FB-21) | Columns `topbar-middle` and `topbar-tools`, no `topbar-left`/`-center`/`-right`; Students (0) tab says "No students match “chair”. Student search looks at name, student ID and email." and SA-02 the Users text; no explanation without a search; login shows the brand only |
 
 ## 4. Manual Checklist (each sprint)
 
@@ -212,7 +214,7 @@ Run `python manage.py seed_demo` and `python manage.py runserver`, then for each
 2. Every sidebar link opens without an error (from Sprint 5 no link is disabled).
 3. Opening another role's page gives 403.
 4. Profile: save name and phone; change password; log out.
-5. Top bar: NSU logo and UniFix wordmark centred together as one unit on one centre line, left zone empty, tools right. Check at 1440, 1280, 1024 and 900 px: the tools never overlap the centre group.
+5. Top bar (FB-21): NSU logo and UniFix wordmark at the far left, roughly in line with the sidebar; search centred in the free space; bell, user menu and Log out at the right. Check at 1920, 1440, 1280, 1024, 900, 640 and 375 px as `fac.admin` (long role line), the Super Admin and `sakib.hossain`: nothing overlaps or is clipped, the search box is usable (below 1000 px: click the icon, it widens). Below 640 px one row when it fits, otherwise the tools on a second row; no sideways scroll.
 6. Repeat at phone width (375 px): no horizontal page scroll, search shows as an icon, sidebar scrolls sideways.
 7. Error pages: open another role's page (403) and a missing URL (404). The 404 page only shows with `DEBUG=False`; run `python manage.py runserver --insecure` so the CSS still loads, then set `DEBUG=True` again.
 8. Super Admin only: `/django-admin/` opens and lists users, departments and categories (and, from Sprint 2, read-only complaints and notifications).
@@ -266,4 +268,4 @@ From Sprint 5 (fresh database, `seed_demo` run twice: the second run reports 0 n
 | 2 | VR-01 (limited view, role/department actor names, 404 for others, private files), VR-07 (type, content match, 15 MB, 5 files), VR-08, VR-09 (own, twice, not open), duplicate rule and two-step S-02 (`03` §6), C-04 routing, `submit()` history and notifications, `can_view_complaint()`, S-01 and S-03 lists and filters, Sprint 2 seed data. Test cases TC-36 onwards are added here with the code. |
 | 3 | VR-02, VR-03, VR-04 (reject reason, resolve note), VR-05, VR-16; workflow methods and their history and notifications (`03` §4), `allowed_actions(user)`, A-02 filters and search, A-03 action bar, console files, notifications list and bell, S-04 Withdraw, seed on the real methods. Test cases TC-62 onwards are added here with the code. |
 | 4 | VR-04 (reopen reason), VR-06, VR-10, VR-12, VR-13 (SA-03), VR-14 (A-04/A-05 scope). Done: TC-83 to TC-98 |
-| 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts, `suspended_at`, seed UF-0015 (D4), A-03 Rated entry: TC-99 to TC-112 (CR-17), written in Sprint 5 |
+| 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts, `suspended_at`, seed UF-0015 (D4), A-03 Rated entry: TC-99 to TC-113 (CR-17; TC-113 from FB-21), written in Sprint 5 |

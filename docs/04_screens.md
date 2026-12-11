@@ -8,13 +8,13 @@
 
 | Zone | Contents |
 |---|---|
-| Left (`topbar-left`) | Empty on desktop; kept for layout balance and for a future mobile menu button |
-| Centre (`topbar-center`) | One centred unit: NSU logo (`static/img/nsu_logo.png`, 36 px high, alt text "North South University") on a small white rounded tile (`topbar-logo`), beside the white UniFix wordmark ("UniFix", subtitle in light blue-grey: "NSU Campus Services" for students and signed-out pages, "Admin Console" for admins), vertically aligned |
-| Right (`topbar-right`, signed-in pages only) | Search, notification bell with unread count, user menu (own avatar, name, role, Log out) |
+| Brand (`brand`, left) | NSU logo (`static/img/nsu_logo.png`, 36 px high, alt text "North South University") on a small white rounded tile (`topbar-logo`), beside the white UniFix wordmark ("UniFix", subtitle in light blue-grey: "NSU Campus Services" for students and signed-out pages, "Admin Console" for admins), vertically aligned. At the far left, roughly in line with the sidebar below it |
+| Search (`topbar-middle`, signed-in pages only) | The search form, centred in the free space between brand and tools, up to 520 px wide; it is the part that shrinks when space runs out |
+| Tools (`topbar-tools`, signed-in pages only) | Notification bell with unread count, user menu (own avatar, name, role), Log out. They keep their size and never overlap the search |
 
-- Login (P-01) and Register (P-02) use the same bar without the right zone.
-- Phone width: the centre group stays visible; the logo shrinks first, then the wordmark; search collapses to an icon; no sideways scroll.
-- From 640 to 1000 px the three zones stay on one row (FB-19, Sprint 5): search shows as its magnifier icon and the bell as a bell icon with the unread number (the word "Notifications" stays for screen readers). The search widens while it has focus (CSS `:focus-within`, no JavaScript). Below 640 px the tools move to a second row.
+- Grid of three columns `auto / minmax(0, 1fr) / auto` (FB-21, Sprint 5; replaces the centred brand and empty left zone of CR-11 amended and CR-14). Login (P-01) and Register (P-02) use the same bar with the brand only.
+- From 640 to 999 px (FB-19, FB-21): one row. Search shows as its magnifier icon and widens to fill its column while it has focus (CSS `:focus-within`, no JavaScript); the bell shows a bell icon and the unread number (the word "Notifications" stays for screen readers); the user menu shows the avatar only (name and role hidden); Log out stays.
+- Below 640 px: the subtitle under the wordmark hides; logo and wordmark, search icon, bell, avatar and Log out stay on one row when they fit, otherwise (or while the search is open) the tools wrap to a second row. No sideways scroll.
 - The bell links to the notifications page (S-05/A-06). With unread notifications it shows their number (`bell-count`) and a gold dot (`bell-dot`); with none, no number. The count reaches every page through the context processor `notifications.context_processors.unread_count`.
 - Search (C-18, Sprint 5) is a GET form with one field `q` (`topbar-search`) that opens the role's complaint list: S-03 for students, A-02 for admins (see Search below). On those lists, and on A-04 and SA-02, it shows the current `q`.
 - The browser tab shows the UniFix favicon (`static/img/favicon.svg`, Sprint 5).
@@ -41,6 +41,7 @@ Built in Sprint 5 (C-18, CR-17). Search reuses the existing list pages with a `?
 
 - **Exact tracking ID** (e.g. `UF-1042`, any letter case, spaces around it ignored) on a complaint list (S-03, A-02) opens that complaint's detail page if the user is allowed to see it (`find_complaint()`); the list's other filters are then ignored. An ID the user may not see finds nothing, like any other search. A-04, SA-02 and the Students and Users tabs never redirect, also not for an exact student ID.
 - **Results tabs (admins):** when `q` is set, A-02, A-04 and SA-02 show the title "Search results for “<q>”", the sub "<department> · complaints and students in your department" (Super Admin: "All departments · complaints, students and users") and a tab row (`console/search_tabs.html`): **Complaints (<n>)** → A-02, **Students (<n>)** → A-04 and, for the Super Admin, **Users (<n>)** → SA-02, each with the same `q`. Each number is that page's rows for `q` with its default filters (A-02: open statuses). Each tab is the built page with its own filters and search form (mockups 13 and 14 show the Students tab without them; the built page keeps them).
+- **Empty Students and Users tabs** (FB-21): when `q` is set and A-04 or SA-02 has no rows, the page says "No students match “<q>”. Student search looks at name, student ID and email." (SA-02: "No users match “<q>”. User search looks at name, student ID and email."). What is matched does not change.
 - **Students cannot search other students' complaints.** Finding existing issues is handled by the automatic duplicate check on S-02 (and optionally the campus issue board, OP-09).
 - **Results respect permissions** (VR-14). Searches outside a user's scope return no results rather than an error.
 - List pages combine search with their filters (status, category, priority, overdue).
