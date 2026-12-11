@@ -206,7 +206,6 @@ EXPLAIN_TOPICS = [
 OPENERS = {
     "new_complaint": "Got it, let's report that.",
     "track": "Let's look that up.",
-    "my_complaints": "Here are your complaints.",
     "search": "Let's search your complaints.",
     "withdraw": "Okay, let's withdraw a complaint.",
     "confirm": "Good, let's confirm the fix.",

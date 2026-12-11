@@ -481,9 +481,9 @@ body:has(> .chat-launcher) > .main { padding-bottom: 80px; }
 .chat-card input:not([type=radio]):not([type=checkbox]), .chat-card select, .chat-card textarea { width: 100%; }
 .chat-card li form, .chat-card li .btn { margin-top: 6px; }
 .chat-card .chat-chip { margin-left: 6px; }
-.chat-panel form { padding: 10px 14px 12px; border-top: 1px solid var(--border); }
-.chat-panel form > div { display: flex; gap: 8px; }
-.chat-panel form .form-help { margin-top: 6px; }
+.chat-panel form[data-chat-form] { padding: 10px 14px 12px; border-top: 1px solid var(--border); }
+.chat-panel form[data-chat-form] > div { display: flex; gap: 8px; }
+.chat-panel form[data-chat-form] .form-help { margin-top: 6px; }
 
 /* ---------- 12. Text helpers ---------- */
 .text-muted { color: var(--muted); }
