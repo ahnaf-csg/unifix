@@ -66,8 +66,8 @@
   <div class="form-field">
     <label for="filter-sort">Sort by</label>
     <select id="filter-sort" name="sort">
-      <option value="due"{% if sort == "due" %} selected{% endif %}>Due date</option>
       <option value="updated"{% if sort == "updated" %} selected{% endif %}>Last updated</option>
+      <option value="due"{% if sort == "due" %} selected{% endif %}>Due date</option>
     </select>
   </div>
   <div class="filters-buttons">

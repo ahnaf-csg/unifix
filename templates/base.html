@@ -7,6 +7,7 @@
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'css/unifix.css' %}">
   <script src="{% static 'js/unifix.js' %}" defer></script>
+  {% if user.is_authenticated %}<script src="{% static 'js/assistant.js' %}" defer></script>{% endif %}
 </head>
 <body>
   {% include "partials/topbar.html" %}
@@ -15,5 +16,7 @@
     {% include "partials/messages.html" %}
     {% block content %}{% endblock %}
   </main>
+  {# CH-01 chat assistant (C-19, Sprint 6): launcher and panel for signed-in users. #}
+  {% if user.is_authenticated %}{% include "partials/assistant.html" %}{% endif %}
 </body>
 </html>

@@ -1,0 +1,52 @@
+{# One confirm card (CH-01, docs/03 §8 items 5 and 6, docs/05 §8). #}
+{# The page's own form, pre-filled and editable, with the same field names and its own #}
+{# CSRF token, posting to the existing URL: the view checks everything again, writes #}
+{# the history and notifications, and redirects to the normal page with its message. #}
+{# card.matches: the S-02 duplicate matches (VR-01 summary) with Me too or a label. #}
+<div class="chat-card">
+  <h3>{{ card.title }}</h3>
+  {% for line in card.lines %}<p>{{ line }}</p>{% endfor %}
+  {% if card.matches %}
+    <ul>
+      {% for row in card.matches %}
+        {% with match=row.complaint %}
+          <li>
+            <strong>{{ match.title }}</strong> <span class="text-mono">{{ match.tracking_id }}</span>
+            <small class="text-muted">{{ match.location }} · {{ match.category.name }} · {{ match.department.name }} · reported {{ match.created_at|date:"j M" }}</small>
+            <small class="text-muted">{% include "partials/status_badge.html" with complaint=match %}{% if match.due_date %} · Due {{ match.due_date|date:"j M" }}{% endif %} · {{ match.affected_count }} student{{ match.affected_count|pluralize }} affected</small>
+            {% if row.own %}
+              <a class="btn btn-sm" href="{{ row.url }}">You reported this</a>
+            {% elif row.supported %}
+              <a class="btn btn-sm" href="{{ row.url }}">You support this</a>
+            {% else %}
+              <form method="post" action="{{ row.support_url }}">
+                {% csrf_token %}
+                <button class="btn btn-primary btn-sm" type="submit">Me too – this is my issue</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endwith %}
+      {% endfor %}
+    </ul>
+  {% else %}
+    <form method="post" action="{{ card.url }}"{% if card.multipart %} enctype="multipart/form-data"{% endif %} novalidate>
+      {% csrf_token %}
+      {% for field in card.hidden %}{{ field.as_hidden }}{% endfor %}
+      {% if card.readonly %}
+        <div class="form-field">
+          <span class="field-label">{{ card.readonly_label }}</span>
+          <div class="readonly-value">{{ card.readonly }}</div>
+        </div>
+      {% endif %}
+      {% for field in card.fields %}
+        <div class="form-field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-help">{{ field.help_text }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <button class="btn {{ card.button_class }}" type="submit">{{ card.button }}</button>
+      <button class="chat-chip" type="button" data-chip="cancel" data-value="">Cancel</button>
+    </form>
+  {% endif %}
+</div>

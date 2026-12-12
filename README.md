@@ -34,6 +34,25 @@ python manage.py test
 python docs/verify_docs.py
 ```
 
+### Chat assistant (optional language model)
+
+The chat assistant ("Ask UniFix", C-19) works without any AI service: leave `LLM_API_KEY` empty and every request is made with chips. To let it read typed messages, set three values in `.env` (any OpenAI-compatible `/chat/completions` service). The model only turns a message into a request; it never changes data or writes answers. Typed messages are sent to that service, so never type passwords or personal details.
+
+| Service | `LLM_BASE_URL` | `LLM_API_KEY` | `LLM_MODEL` (check the service's current list) |
+|---|---|---|---|
+| Groq (free tier) | `https://api.groq.com/openai/v1` | a key from console.groq.com | a chat model with JSON mode, e.g. `openai/gpt-oss-20b` or `llama-3.3-70b-versatile` |
+| Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | a key from Google AI Studio | e.g. `gemini-2.5-flash` |
+| Ollama (local, no key) | `http://localhost:11434/v1` | any non-empty text, e.g. `ollama` | a model you have pulled, e.g. `llama3.2` (`ollama list`) |
+
+List a service's models (PowerShell, Groq shown):
+
+```
+$env:LLM_API_KEY = "<your key>"
+curl.exe -s -H "Authorization: Bearer $env:LLM_API_KEY" https://api.groq.com/openai/v1/models
+```
+
+Restart `runserver` after changing `.env`. If the service is down, slow (over 10 s) or refuses the request, the chat shows "I didn't catch that. Pick one:" with the chips; the server log shows only the error type. Never commit `.env`.
+
 ### Demo accounts
 
 Created by `python manage.py seed_demo` (local development only). All share the password `unifix-demo-2026`.

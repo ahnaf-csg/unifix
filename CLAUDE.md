@@ -14,6 +14,7 @@ Campus complaint management system for North South University. Django + template
 - Permission checks live in one place (role mixins/decorators) and are enforced server-side, never only hidden in templates.
 - One stylesheet `static/css/unifix.css` (design tokens at top). Small helper JS only; no frameworks, no animations.
 - Media files stored on disk; database keeps metadata only.
+- C-19 chat assistant (approved through CR-18, FB-20; `docs/03` §8): the LLM only reads a typed message into an intent and fields; it never writes, calculates or words data answers. Every write is a confirm card (the page's own form) posting to an existing URL; no existing view is changed for it.
 
 ## Commands
 ```

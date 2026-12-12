@@ -31,6 +31,7 @@ What each course diagram must contain, taken from files 02–05. Draw the diagra
 | UC-21 | View notifications | All | |
 | UC-22 | Manage profile | All | |
 | UC-23 | Search | All | Scope depends on role (C-18) |
+| UC-24 | Use chat assistant | All | Reaches the role's other use cases through confirm cards (C-19, Sprint 6); includes UC-06, UC-11, UC-20, UC-21, UC-23 for answers |
 
 Use case descriptions (required by the course) should be written first for UC-03, UC-12, UC-15, UC-08 and UC-18.
 
@@ -97,7 +98,7 @@ Complaint status: use the Mermaid source in `03_workflow.md` §3.
 
 ## 7. Architecture Diagram
 
-Browser (Django templates + vanilla CSS/JS) → Django (urls → views → model methods) → SQLite/MySQL; media storage beside the database; Django admin panel for setup.
+Browser (Django templates + vanilla CSS/JS) → Django (urls → views → model methods) → SQLite/MySQL; media storage beside the database; Django admin panel for setup. Sprint 6 (C-19): the chat panel posts to `assistant:chat`, which may call an outside language model service (`LLM_BASE_URL`, optional; Groq, Gemini or a local Ollama) to read a typed message into an intent and fields; confirm cards post to the existing URLs, so the model never reaches the database.
 
 ## 8. Object Diagram (example snapshot)
 

@@ -48,6 +48,28 @@ def overdue(complaints):
     return complaints.filter(due_date__lt=timezone.localdate(), status__in=DUE_STATUSES)
 
 
+# --- A-01 tables (moved unchanged from console/views.py dashboard(), Sprint 6) --
+
+
+def due_soon(complaints, today, days=3):
+    """Due from today to today + `days` (inclusive), statuses verified, in progress,
+    reopened; soonest first (docs/02 §4 "Due in next 3 days")."""
+    return complaints.filter(
+        status__in=DUE_STATUSES, due_date__gte=today, due_date__lte=today + timedelta(days=days)
+    ).order_by("due_date", "tracking_id")
+
+
+def most_supported(complaints, limit=5):
+    """Open complaints with at least one supporter, most students affected first
+    (docs/02 §4 "Most supported"). Each row has `supporters`."""
+    return (
+        complaints.filter(status__in=Complaint.OPEN_STATUSES)
+        .annotate(supporters=Count("supports"))
+        .filter(supporters__gte=1)
+        .order_by("-supporters", "due_date", "tracking_id")[:limit]
+    )
+
+
 def with_percent(rows, top=100):
     """Give each bar row its length: `value` / largest value × `top`, rounded.
 

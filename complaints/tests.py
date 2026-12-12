@@ -930,8 +930,10 @@ class QueuePageTests(WorkflowFixtures):
             self.client.force_login(user)
             return [c.tracking_id for c in self.client.get(queue, params).context["complaints"]]
 
-        # Default: open complaints of the own department, soonest due first, no due date last.
-        self.assertEqual(ids(self.it_admin), [late.tracking_id, soon.tracking_id, new.tracking_id])
+        # Default (Sprint 6, FB-22): open complaints of the own department, most recently updated
+        # first. Was: soonest due first, no due date last, which stays the "due" sort.
+        self.assertEqual(ids(self.it_admin), [new.tracking_id, soon.tracking_id, late.tracking_id])
+        self.assertEqual(ids(self.it_admin, sort="due"), [late.tracking_id, soon.tracking_id, new.tracking_id])
         self.assertIn(closed.tracking_id, ids(self.it_admin, status="all"))
         self.assertEqual(ids(self.it_admin, status="closed"), [closed.tracking_id])
         self.assertEqual(ids(self.it_admin, priority="low"), [soon.tracking_id])

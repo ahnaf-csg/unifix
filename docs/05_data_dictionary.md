@@ -16,6 +16,8 @@ Source of truth for names. Code, templates and diagrams must match exactly.
 | CSS classes | kebab-case, prefixed by component | `badge-under-review`, `btn-primary` |
 | Branches / commits | feature ID first | `feature/c05-admin-actions`, `C-05: ...` |
 
+Two apps are named for an area rather than a plural noun, logged in `07`: `console` (the admin side) and `assistant` (the C-19 chat assistant, Sprint 6).
+
 ## 2. Project Structure
 
 ```
@@ -27,7 +29,10 @@ accounts/permissions.py Role mixins and decorators, complaint access helpers `ge
                         `own_and_supported(user)` (a student's own and supported complaints, from
                         `complaints/views.py`) and `visible_complaints(user)` (student: exactly
                         `own_and_supported(user)`; Dept Admin: own department; Super Admin: all, VR-01,
-                        VR-02, VR-14; from `console/views.py`)
+                        VR-02, VR-14; from `console/views.py`). Sprint 6 (CR-18): `student_scope(user)`
+                        moves here unchanged from `console/views.py`: (students the viewer may see,
+                        complaints counted for them); Dept Admin: students who filed in their department
+                        and that department's complaints (VR-02); Super Admin: all
 complaints/             Models: Department, Category, Complaint, Attachment, ComplaintUpdate, Support, Rating;
                         student-facing views (URL namespace `student`); `complaints/forms.py` (S-02 forms;
                         `ReopenForm` and `RateForm` for S-04, Sprint 4)
@@ -43,7 +48,10 @@ notifications/          Notification model, list and mark-all-read views (`views
                         `context_processors.py` (`unread_count`: the bell count on every page)
 console/                Admin-side views (dashboard, queue, actions, students, users, reports; Sprint 5:
                         `search_tabs(user, query, current)` builds the admin search results tabs, each
-                        with the row count of its page for `query` under that page's default filters);
+                        with the row count of its page for `query` under that page's default filters;
+                        Sprint 6 (CR-18), moved unchanged out of the views so the chat gives the same rows:
+                        `queue_rows(user, params)` (A-02 filters, search and sort → (complaints, filters))
+                        and `user_rows(params)` (SA-02 filters and search → (users, filters)));
                         `console/forms.py` (action forms: verify, reject, start work, resolve, note, reassign;
                         `UserCreateForm` and `UserEditForm` for SA-03; `ReportPeriodForm` for SA-01, Sprint 5:
                         fields `from` and `to`, the range rules of `02` §4)
@@ -51,6 +59,8 @@ console/reports.py      A-01 charts and SA-01 reports (Sprint 5, CR-17): plain f
                         complaint queryset (and dates) and return dicts or lists of dicts, so other
                         callers can reuse them. A-01: `status_counts(complaints)`,
                         `category_counts(complaints)`, `weekly_trend(complaints, today, weeks=8)`.
+                        A-01 tables (Sprint 6, moved unchanged from `dashboard()`): `due_soon(complaints,
+                        today, days=3)`, `most_supported(complaints, limit=5)`.
                         SA-01: `default_period(today)`, `summary_cards(complaints, students, start, end)`,
                         `department_scorecard(complaints, departments, start, end)`,
                         `hotspots(complaints, start, end, limit=5)`, `suspended_users(users, limit=5)`,
@@ -59,8 +69,23 @@ console/reports.py      A-01 charts and SA-01 reports (Sprint 5, CR-17): plain f
                         `resolution_by_department(complaints, departments, start, end)`. Helper
                         `with_percent(rows, top=100)` adds each row's bar length (`STATUS_ORDER`: the
                         By status order). Definitions in `02` §4
-templates/              base.html, 403.html, 404.html, partials/, accounts/, student/, console/, notifications/
-templates/partials/     topbar.html, sidebar.html, messages.html, status_badge.html, avatar.html
+assistant/              C-19 chat assistant (Sprint 6, CR-18; `03` §8, `05` §8). No models, no migrations.
+                        `apps.py`, `urls.py` (namespace `assistant`), `views.py` (`chat(request)`: POST
+                        only, signed-in only, JSON in and out), `intents.py` (role intents and chips,
+                        session state, slot filling, field checks, read answers and cards:
+                        `ROLE_INTENTS`, `role_chips(user)`, `handle(request, payload)`,
+                        `action_check(user, complaint, intent)`, `account_chips(user, person, reply)`, `other_role_intent(user, text)`, `intent_words(intent)`, `words_of(text)`, `STOP_WORDS`, `next_step_chips(user, intent, tracking_id)`,
+                        `typed_chip(user, text)`, `render_bot(request, reply, live=True)`,
+                        `EXPLAIN_TOPICS`, `OPENERS`), `llm.py`
+                        (`parse_message(role, text, state)` → dict or `None`; `parse_field(field,
+                        choices, text)` → one choice label or `None`; `menu_lists()`; `llm_enabled()`),
+                        `tests.py`, `context_processors.py` (`chat_panel`: `chat_auto_open` on every page,
+                        true when a "✓ Done" line is waiting; FB-22)
+templates/              base.html, 403.html, 404.html, partials/, accounts/, student/, console/, notifications/,
+                        assistant/ (Sprint 6: reply.html, one answer; card.html, one confirm card)
+templates/partials/     topbar.html, sidebar.html, messages.html, status_badge.html, avatar.html;
+                        assistant.html (Sprint 6: CH-01 launcher and panel, included by base.html for
+                        signed-in users)
 templates/console/      dashboard.html, queue.html, complaint_detail.html, action_fields.html (fields and
                         errors of one A-03 inline form); A-03 reuses student/attachment_list.html
                         with `url_name="console:attachment"`. Sprint 4: dashboard_table.html (one A-01
@@ -71,6 +96,8 @@ templates/console/      dashboard.html, queue.html, complaint_detail.html, actio
                         series), search_tabs.html (the admin search results tabs)
 static/css/unifix.css   Single stylesheet (design tokens at the top)
 static/js/unifix.js     Small helpers only (form toggles, file previews); charts use no JavaScript (CR-15)
+static/js/assistant.js  CH-01 (Sprint 6): open and close the panel, send a message or chip, insert the reply
+                        HTML; no framework, no animation. Loaded by base.html for signed-in users only
 static/img/nsu_logo.png NSU logo shown in the top bar
 static/img/favicon.svg  Browser tab icon (Sprint 5): white "U" on an NSU Navy rounded square
 static/img/avatars/     male.svg, female.svg, neutral.svg (CR-13, VR-16)
@@ -264,6 +291,7 @@ Property: `is_image` (shown as a thumbnail; other files as a link). Proof-of-fix
 | console | `user_create` | `/console/users/new/` | SA-03 |
 | console | `user_edit` | `/console/users/<id>/edit/` | SA-03 |
 | console | `user_state` | `/console/users/<id>/<state_action>/` | suspend, reactivate, delete |
+| assistant | `chat` | `/assistant/chat/` | CH-01 (POST only, JSON in and out; Sprint 6) |
 
 The Django admin panel stays at `/django-admin/` to avoid confusion with the console.
 
@@ -302,6 +330,7 @@ Priority text: `pri-high` (red), `pri-medium` (amber), `pri-low` (muted grey).
 | Complaint pages (Sprint 2) | `steps` (S-02 progress), `match` (duplicate summary), `readonly-value`, `file-list` (chosen files), `next-steps`, `filters` (S-03), `details` (S-04 facts), `description`, `file-grid` (S-04 files), `timeline`, `timeline-note` |
 | Sprint 4 | `card-link` (A-01 stat card that links to A-02), `page-actions` (buttons beside a page title: S-04, A-05), `item-actions` (buttons under an S-01 list item), `form-card` (SA-03 form width), `field-label` (label of a field group, e.g. the stars), `rating-input` (S-04 1–5 stars as radio buttons styled as buttons), `badge-active`, `badge-suspended`, `badge-deleted` |
 | Sprint 5 (CR-17) | Charts (`console/chart_bars.html`, `console/chart_columns.html`): `chart-bars` (bar chart grid), `bar-label`, `bar-track`, `chart-bar` (the bar; width from its percent), `bar-value` (the number), `chart-columns` (column chart), `chart-col` (one period), `col-plot`, `col-bar` (one column; height from its percent), `col-bar-alt` (second series, teal), `col-value`, `col-label`, `chart-legend`, `legend-key`, `legend-key-alt`. Search tabs (`console/search_tabs.html`): `tab-list` and `tab` reused as links, the current tab with `aria-current="page"`. Top bar (FB-19): no new class. The mockups (`mockups/final/mockup.css`, unchanged) call `chart-bar` and `chart-col` just `bar` and `col`; the app uses the prefixed names (§1) |
+| Sprint 6 (CR-18), CH-01 | `chat-launcher` (fixed button, bottom right), `chat-panel` (the panel; header, log, message box), `chat-log` (the messages), `chat-msg` (one answer), `chat-msg-user` (one of the user's messages), `chat-chip` (one chip button), `chat-card` (one confirm card). No animation. Fields, buttons and notes inside reuse `form-field`, `btn`, `btn-primary`, `btn-danger`, `form-help`, `form-error` |
 | Console and notifications (Sprint 3) | `action-bar` (A-03 buttons), `action` (one button with its hint), `action-form` (one `<details>` inline form; also S-04 Withdraw), `action-hint` (why a button is disabled), `reporter-card`, `reporter-card-person` (avatar + name), `link-disabled` (retired in Sprint 5: every page exists, so the class and its rule are removed), `row-overdue` (A-02 row), `filter-check` (checkbox in `filters`), `timeline-internal` (internal note), `notification-unread`, `bell-dot` (gold unread dot), `avatar` (now an `<img>` of the SVG avatar) |
 
 ## 6. Design Tokens (top of `unifix.css`)
@@ -343,3 +372,72 @@ Demo accounts: one Super Admin, one Dept Admin per department, about 10 students
 Sprint 4 (CR-16): the original timeline is placed `TIMELINE_OFFSET_DAYS` (4) days further back (every "days ago" + 4, every due date − 4), so a fresh seed shows the data four days after those events, as the final mockups do. Then, on the day the command runs: Rafiq Hasan's existing notifications are marked read (as if he had pressed Mark all as read); **UF-0012** gets Start review by the IT Services admin; **UF-0013** is rated 4 stars by its reporter ("Fixed the same day. Thank you."); **Arif Mahmud** is suspended with `suspend()`; **UF-0003** is verified by the Facilities admin (Medium, due today + 2). The litter complaint is rejected as `invalid`, with its sentence as the details.
 
 Sprint 5 (CR-17): **UF-0015** "Overflowing bin at the library entrance" (Housekeeping, Waste & bins, Library, room "Entrance", reporter Sakib Hossain, no files) is submitted 20 days before the seed day, reviewed, verified (Low), started and resolved 14 days before it, through the real methods with the offset as above. It is the Resolved complaint already past its 7-day window, so D4 (Confirm fix enabled, Reopen disabled with "Reopen window ended <date>") can be shown without a shell. `make_user()` resets every demo account to active with `suspended_at` cleared, except Arif Mahmud while he is suspended: he is suspended once with `suspend()`, with the clock 25 minutes back, and a second run leaves him and his `suspended_at` unchanged.
+
+## 8. Chat Assistant (C-19, Sprint 6, CR-18)
+
+The flow and its rules are in `03` §8; the panel is CH-01 (`04`). No models and no migrations: the conversation lives in the session only.
+
+**Request and reply** (`assistant:chat`, POST, JSON, CSRF token in the `X-CSRFToken` header, read from the panel form's `{% csrf_token %}`):
+
+| Request | Meaning |
+|---|---|
+| `{"message": "<text>"}` | A typed message |
+| `{"chip": "<intent or control>", "value": "<text>"}` | A tapped chip; `value` is optional (a tracking ID, a choice, a user's id) |
+| `{"open": true}` | The panel was opened: the conversation so far, the ✓ Done line, a waiting question, the chips |
+
+The reply is `{"html": "<rendered reply>"}` (`assistant/reply.html`, with `assistant/card.html` for a card). A signed-out request is sent to the login page like every signed-in view; GET is refused (405).
+
+**Chip controls** (not intents): `cancel` (drop the unfinished request), `choose` (answer the question asked, `value` = the choice), `continue` (new complaint after the duplicate matches), `change` (ask for category and location again), `menu` (drop the unfinished request and show the role's chips; beside **Cancel** on every question and after "✓ Done", FB-22).
+
+**Session keys:** `assistant_state` (`intent`, `fields`, `asking`: the field asked for, `log`: the last 6 messages); `assistant_pending` (the last card shown: `intent`, `target` = tracking ID or user id, `since` = time shown; replaced by the next card, dropped after 30 minutes); `assistant_done` (waiting to be shown once: `line` = the "✓ Done: …" text, `intent`, `tracking_id` of the complaint it changed or ""; the next-step chips are worked out when it is shown, from the complaint as it is then). A log entry of the assistant keeps `html` (live chips and card), `plain` (without the card) and `bare` (without the card and chips): on reopening only the latest assistant entry is shown live (FB-22). `assistant_state` and `assistant_pending` are cleared by `cancel`, by a finished card and at logout (the session is flushed).
+
+**Settings** (from `.env`, `07`): `LLM_BASE_URL` (an OpenAI-compatible service; `/chat/completions` is added), `LLM_API_KEY`, `LLM_MODEL`. With any of them empty the assistant runs on chips only (`llm_enabled()` is `False`). Timeout 10 s, temperature 0, JSON reply (`response_format`; retried once without it if the service refuses it with HTTP 400).
+
+**What the language model sees** (`parse_message(role, text, state)`): the role's intents and their fields, the menu lists from `menu_lists()` (active category names, building choices, priorities, reject reasons, departments, report names, today's Dhaka date), the typed text, and `state` as `{"intent": …}` only. Never complaint descriptions, people's names from the database, other records or passwords (NFR-03). It returns `{"intent": …, "fields": {…}}`, with intent `none` when the message fits none of the role's intents (the model must not pick the closest one); anything else is `None` (chips fallback). For `none`, an unknown intent or another role's intent, `other_role_intent(user, text)` looks for another role's intent named in the typed text by its chip or button label (`chip_label()`, whole words, ignoring case): if found, "That isn't something you can do here." with the role's chips (I-116), otherwise the chips fallback. When the model picks one of the role's own intents, the same refusal is given only if `other_role_intent()` finds another role's label **and** the text contains none of the picked intent's words (`intent_words(intent)`: the words of its chip or button label and of its name, without `STOP_WORDS` a, an, the, my, of, to); otherwise the model's intent is kept. Example: a student's "verify UF-0006 with high priority" read as `confirm` is refused; "please confirm the fix, I verified it works" stays `confirm`.
+
+**One waiting choice** (`parse_field(field, choices, text)`): when the assistant has asked for a choice field and the typed answer matches no choice exactly (label or value, ignoring case), the model is called once with only that field's name, its allowed choice labels and the typed text, and returns `{"value": "<one of the labels>"}` (or `""`). The value is matched against the choices again and checked with the page's form; anything else asks again with the choices as chips. Never a guess, and with the model off nothing changes.
+
+**Guided next step** (`next_step_chips()`, FB-22): after "✓ Done" for a complaint action, the complaint's enabled `allowed_actions(user)` in their order (the first one labelled "Next: <label>"), Add note if `can_add_note(user)`, Reassign for the Super Admin if `action_check()` allows it, then **Menu**; after `new_complaint` **Track <ID>**, after `confirm` **Rate <ID>** (if `student_actions()` enables it), after `reassign` (Super Admin) **Open <ID>**, each then **Menu**. Other cards: "What next?" and the role's chips. List rows of `attention`, `queue`, `my_complaints` and `search` carry an **Open** chip (`show_complaint` for admins, `track` for students) with the row's tracking ID.
+
+**Leaving a waiting question** (`typed_chip()`, FB-22): while `asking` is set, a typed message that is exactly a tracking ID (and the question is not for `tracking_id`) or exactly one of the role's chip labels (ignoring case) drops the waiting request and starts the new one, as a tapped chip would.
+
+**Openers** (`OPENERS`): a reply or question may start with one short fixed line for its intent, e.g. "Got it, let's report that." or "Which room? You can skip this."; the same words every time, never written by the model. A typed request's opener is shown only once its intent and the fields given with it have passed the checks, so a refused request gets no opener (I-116).
+
+**Intents** (`ROLE_INTENTS`). Field names are the forms' names (`05` §2). "Card" = confirm card posting to the existing URL; "Read" = answer from the pages' functions; "Link" = a link to the page.
+
+| Intent | Roles | Kind | Fields (optional in brackets) | Reuses → target |
+|---|---|---|---|---|
+| `new_complaint` | Student | Card | `category`, `building`, (`room`), (`title`) | `find_duplicates()` first; `ComplaintForm` (title, description, attachments on the card; location hidden) → `student:complaint_new` |
+| `support` | Student | Card (from the duplicate matches) | `tracking_id` | the S-02 labels ("You reported this", "You support this") → `student:complaint_action` `support` |
+| `track` | Student | Read | `tracking_id` | `get_complaint_for_user()`, `has_full_view()`, `public_actor()` → S-04 |
+| `my_complaints` | Student | Read | (`status`) | `own_and_supported()` → S-03 `?status=` |
+| `search` | Student | Read | `q` | `search_complaints()` over `visible_complaints()` → S-03 `?q=` |
+| `withdraw`, `confirm` | Student | Card | `tracking_id` | `ALLOWED_FROM`, `student_actions()` → `student:complaint_action` |
+| `reopen` | Student | Card | `tracking_id`, `reason` | `student_actions()`, `ReopenForm` → `student:complaint_action` |
+| `rate` | Student | Card | `tracking_id`, `stars`, (`comment`) | `student_actions()`, `RateForm` → `student:complaint_action` |
+| `attention` | Admins | Read | – | New (`submitted`), `overdue()`, `due_soon()`, `most_supported()` → A-01, A-02 |
+| `queue` | Admins | Read | (`status`, `category`, `priority`, `overdue`, `q`) | `queue_rows()` → A-02 with the same parameters |
+| `show_complaint` | Admins | Read | `tracking_id` | `get_complaint_for_user()`, `allowed_actions()`, `can_add_note()` → A-03; actions as chips |
+| `start_review` | Admins | Card | `tracking_id` | `allowed_actions()` → `console:complaint_action` |
+| `verify` | Admins | Card | `tracking_id`, `priority`, `due_date` | `VerifyForm` → `console:complaint_action` |
+| `reject` | Admins | Card | `tracking_id`, `reason`, (`details`, required for `other`) | `RejectForm` → `console:complaint_action` |
+| `start_work` | Admins | Card | `tracking_id`, (`note`) | `StartWorkForm` → `console:complaint_action` |
+| `resolve` | Admins | Card | `tracking_id`, `note` (proof photo on the card) | `ResolveForm` → `console:complaint_action` |
+| `note` | Admins | Card | `tracking_id`, `note`, `visibility` | `can_add_note()`, `NoteForm` → `console:complaint_action` |
+| `student_record` | Admins | Link | `person` | `student_scope()`, `search_people()` → A-05; for the Super Admin, Suspend or Reactivate as a chip when `account_check()` allows it (the A-05 buttons) |
+| `reassign` | Super Admin | Card | `tracking_id`, `department`, `reason` | `ALLOWED_FROM`, `ReassignForm` → `console:complaint_action` |
+| `report` | Super Admin | Read | `report`, (`from`, `to`) | `console/reports.py`, `default_period()`, `ReportPeriodForm` → SA-01 with the same period |
+| `find_user` | Super Admin | Read | `q`, (`role`, `state`, `department`) | `user_rows()` → SA-02 with the same parameters; one match: Suspend or Reactivate as a chip, as for `student_record` |
+| `suspend`, `reactivate` | Super Admin | Card | `person` | `can_manage_account()`, `account_state` → `console:user_state` |
+| `create_user` | Super Admin | Link | – | `console:user_create` |
+| `edit_user` | Super Admin | Link | `person` | `console:user_edit` |
+| `notifications` | All | Read (+ card) | – | `with_links()` → S-05/A-06; **Mark all as read** card → `notifications:mark_all_read` when something is unread |
+| `profile` | All | Link | – | `accounts:profile` |
+| `help` | All | Read | – | the role's intents ("What can I ask?"), with an **Explain a rule** chip |
+| `explain` | All | Read | `topic` | `EXPLAIN_TOPICS`: fixed text worded from `02` and `03`, never by the model, with a link to the page |
+
+"Admins" = Dept Admin (own department, VR-02) and Super Admin (all departments). `person` is what the user typed (name, student ID or email), matched with `search_people()` inside the user's scope; several matches are offered as chips (at most 5), none gives "I can't find that person". Report names (`report`): `overview` (the five SA-01 cards), `scorecard`, `hotspots`, `suspended`, `by_department`, `monthly`, `resolution`.
+
+Explain topics (`topic`, `EXPLAIN_TOPICS`; the model may only pick one of these names): `reopen_window` (7 days after Resolved, VR-06, D4), `who_sees` (who can see my complaint, VR-01, VR-02), `me_too` (what Me too does, VR-09), `overdue` (`03` §5), `statuses` (the statuses in order, `03` §1), `fix_time` (how long a fix takes: the due date set on Verify, VR-05; the SA-01 link for the Super Admin only), `admin_roles` (what each admin role can do, `02` §2), `chat_limits` (what the chat can and can't do, `03` §8 item 7). Unknown topic: the topics as chips.
+
+`action_check(user, complaint, intent)` returns "" when the action is available now, otherwise the page's hint. It only calls the existing methods and constants (`allowed_actions()`, `student_actions()`, `can_add_note()`, `ALLOWED_FROM`, `can_manage_account()`, the S-02 labels) and restates no rule; the existing views stay the final check.

@@ -1,0 +1,42 @@
+{# One chat message (CH-01, docs/04). who="user": the user's own text (escaped). #}
+{# who="bot": an assistant.intents.Reply: its parts in order (lines, sections of rows #}
+{# with a link to the full list, links), then an optional confirm card and chips. #}
+{# Numbers are already the pages' numbers (docs/03 §8); this template only words them. #}
+{# live: chips are shown only on the latest assistant message (FB-22, docs/05 §8). #}
+{% if who == "user" %}
+<div class="chat-msg chat-msg-user">{{ text }}</div>
+{% else %}
+<div class="chat-msg">
+  {% for part in m.parts %}
+    {% if part.line %}
+      <p>{{ part.line }}</p>
+    {% elif part.link %}
+      <p><a href="{{ part.link.url }}">{{ part.link.label }}</a></p>
+    {% else %}
+      {% with section=part.section %}
+        {% if section.title %}<h3>{{ section.title }}</h3>{% endif %}
+        {% if section.rows %}
+          <ul>
+            {% for row in section.rows %}
+              <li>
+                {% if row.url %}<a href="{{ row.url }}">{{ row.text }}</a>{% else %}{{ row.text }}{% endif %}
+                {% if row.complaint %}{% include "partials/status_badge.html" with complaint=row.complaint %}{% endif %}
+                {% if row.state %}<span class="badge-{{ row.state }}">{{ row.state_label }}</span>{% endif %}
+                {% if row.note %}<small class="text-muted">{{ row.note }}</small>{% endif %}
+                {% if live and row.open %}<button class="chat-chip" type="button" aria-label="Open {{ row.open.value }}" data-chip="{{ row.open.chip }}" data-value="{{ row.open.value }}">Open</button>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        {% if section.more_url %}
+          <p class="form-help">{% if section.rows and section.total > section.rows|length %}Showing {{ section.rows|length }} of {{ section.total }} · {% endif %}<a href="{{ section.more_url }}">Open the full list</a></p>
+        {% endif %}
+      {% endwith %}
+    {% endif %}
+  {% endfor %}
+  {% if m.card %}{{ m.card }}{% endif %}
+  {% if live and m.chips %}
+    <p>{% for chip in m.chips %}<button class="chat-chip" type="button" data-chip="{{ chip.chip }}" data-value="{{ chip.value }}">{{ chip.label }}</button>{% endfor %}</p>
+  {% endif %}
+</div>
+{% endif %}

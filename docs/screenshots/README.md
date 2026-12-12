@@ -1,8 +1,10 @@
-# UniFix Screenshots (Sprints 3 to 5)
+# UniFix Screenshots (Sprints 3 to 6)
 
 Evidence of the current interface, taken from the local development server with fresh `seed_demo` data (headless Chrome, 1366 px wide; phone shots at 375 px, 2x). Branch `feature/sprint-3`, October 2026. **Sprint 4** (branch `feature/sprint-4`, November 2026): the shots marked *(Sprint 4)* were taken after a database reset (`db.sqlite3` and `media/` deleted, `migrate`, `seed_demo`), with the same headless Chrome sizes; the S-01 and A-01 shots were retaken. The A-03 shots `admin/11` to `17` and `20` were retaken in Sprint 4 too, in the same states, so they show the "View student record" link to A-05 and the Sprint 4 seed dates (`TIMELINE_OFFSET_DAYS`, `docs/05` §7). Since Sprint 3 every page has the NSU Navy top bar and sidebar (CR-14), so the Sprint 2 shots were retaken; only the Django admin shots (`admin/04` to `admin/07`) are from Sprint 2, because the Django admin is unchanged.
 
 **Sprint 5** (branch `feature/sprint-5`, December 2026): after a database reset and `seed_demo` (run twice; the second run adds nothing), same headless Chrome sizes. A-01 (charts) and S-01 at phone width (FB-13 spacing) were retaken; SA-01, the search results tabs, the top bar at 900 px (FB-19), the A-03 Rated entry and UF-0015 are new. Marked *(Sprint 5)*.
+
+**Sprint 6** (branch `feature/sprint-6`, December 2026): CH-01 chat assistant shots only, in `chat/`. Taken from a separate copy of the branch after `migrate` and `seed_demo` run twice (the second run adds nothing), headless Chrome 1366 × 768 (phone 375 px, 2×), with `LLM_API_KEY` empty, so every step is a tapped chip or a typed answer to the question asked. The read-only Super Admin shots were taken first so the report shows the seed figures; the cards were then posted for real (UF-0016 submitted, UF-0012 verified, Priya Saha suspended). Other screenshots were not retaken in this sprint (the stale ones listed below are retaken later), except the A-02 shots whose row order changed with the default sort (FB-22): `admin/08`, `09`, `19`, `23` and `35`, retaken before the chat shots from the same fresh copy (`admin/10` already used Last updated). The chat shots were retaken for FB-22 (guided next step, Open chips, Menu, the panel reopening for ✓ Done) and `chat/20` and `21` added.
 
 **FB-21 top bar (December 2026, before the Sprint 5 merge):** the search moved into the left zone, the brand stays centred and the tools have the whole right zone, with width steps (`04` Layout). The Sprint 5 shots above and below, plus `admin/40` and `admin/41`, were retaken with it.
 
@@ -58,8 +60,8 @@ Demo accounts: see the README ("Demo accounts").
 | `admin/05-django-admin-complaints.png` | Seeded complaints, read-only list *(Sprint 2)* |
 | `admin/06-django-admin-complaint-readonly.png` | One complaint with its files, history and supporters, view only *(Sprint 2)* |
 | `admin/07-django-admin-categories.png` | Categories and their routing departments *(Sprint 2)* |
-| `admin/08-queue-dept-admin.png` | A-02 queue (IT Services): open complaints, soonest due first, filters |
-| `admin/09-queue-overdue-filter.png` | A-02 "Overdue only" (Facilities Management): overdue rows flagged |
+| `admin/08-queue-dept-admin.png` | A-02 queue (IT Services): open complaints, most recently updated first (Sprint 6 default, FB-22; was soonest due first), filters *(retaken Sprint 6)* |
+| `admin/09-queue-overdue-filter.png` | A-02 "Overdue only" (Facilities Management): overdue rows flagged, most recently updated first *(retaken Sprint 6)* |
 | `admin/10-queue-super-admin-all.png` | A-02 for the Super Admin: all departments and statuses, department filter |
 | `admin/11-detail-submitted-action-bar.png` | A-03 on a Submitted complaint (UF-0006, IT admin): Start review enabled, other buttons with "Available after …" hints; reporter card with the neutral avatar (VR-16) and the A-05 link *(Sprint 4: retaken)* |
 | `admin/12-detail-verify-form-open.png` | A-03 Verify inline form (priority, due date) opened without JavaScript (UF-0012, Under review) *(Sprint 4: retaken)* |
@@ -69,10 +71,10 @@ Demo accounts: see the README ("Demo accounts").
 | `admin/16-detail-internal-note-add-note.png` | A-03 with an internal note (marked "Internal") and the Add note form (public or internal) (UF-0004) *(Sprint 4: retaken)* |
 | `admin/17-detail-super-admin-other-department.png` | The Super Admin on a Security complaint (UF-0011): full action bar (C-13), own note in the history *(Sprint 4: retaken)* |
 | `admin/18-notifications.png` | A-06 Notifications for the Facilities admin |
-| `admin/19-phone-queue.png` | A-02 at phone width: the table scrolls inside its card |
+| `admin/19-phone-queue.png` | A-02 at phone width (Facilities Management, Last updated): the table scrolls inside its card *(retaken Sprint 6)* |
 | `admin/20-phone-detail-actions.png` | A-03 at phone width with the Mark resolved form open (UF-0002) *(Sprint 4: retaken)* |
 | `admin/22-phone-dept-admin-dashboard.png` | A-01 (Facilities) at phone width: tables scroll inside their cards, charts fit the screen *(Sprint 5: retaken)* |
-| `admin/23-queue-resolved-this-week.png` | A-02 opened from the "Resolved this week" card: `?status=all&resolved=week`, one row as the card says (CR-16) *(Sprint 4)* |
+| `admin/23-queue-resolved-this-week.png` | A-02 opened from the "Resolved this week" card: `?status=all&resolved=week`, one row as the card says (CR-16), sort Last updated *(Sprint 4; retaken Sprint 6)* |
 | `admin/24-detail-reject-reason-open.png` | A-03 Under review (UF-0012, IT admin): Reject with the reason dropdown and optional details (FB-17) *(Sprint 4)* |
 | `admin/25-detail-super-admin-reassign.png` | A-03 Submitted (UF-0010, Security) as the Super Admin: Reassign card open with IT Services and a reason (C-13, VR-12); reporter card links to A-05 *(Sprint 4)* |
 | `admin/26-students-dept-admin.png` | A-04 Students (Facilities admin): Ayesha, Rafiq, Zubair with Facilities counts, read-only (VR-02) *(Sprint 4)* |
@@ -84,13 +86,39 @@ Demo accounts: see the README ("Demo accounts").
 | `admin/32-edit-admin.png` | SA-03 Edit Nusrat Karim (Dept admin) with Suspend and Delete *(Sprint 4)* |
 | `admin/33-reports.png` | SA-01 Reports, last 6 months: cards with "now" / "in period" captions, scorecard, hotspots, recently suspended users, three charts (C-14) *(Sprint 5)* |
 | `admin/34-phone-reports.png` | SA-01 at phone width *(Sprint 5)* |
-| `admin/35-search-complaints-tab.png` | Top-bar search "Rafiq" as the Facilities admin: Complaints (2) tab on A-02 (C-18, VR-14) *(Sprint 5)* |
+| `admin/35-search-complaints-tab.png` | Top-bar search "Rafiq" as the Facilities admin: Complaints (2) tab on A-02 (C-18, VR-14), most recently updated first *(Sprint 5; retaken Sprint 6)* |
 | `admin/36-search-students-tab.png` | The same search, Students (1) tab on A-04 *(Sprint 5)* |
 | `admin/37-search-users-tab.png` | Super Admin search "admin": Complaints, Students and Users tabs, Users (5) on SA-02 *(Sprint 5)* |
 | `admin/38-detail-rated-history.png` | A-03 UF-0013: the history ends with "Rated 4 ★" by Zubair Ahmed and his comment *(Sprint 5)* |
 | `admin/39-top-bar-900.png` | The top bar at 900 px: search icon left, brand centred, bell icon with the number, avatar and Log out right (FB-19, FB-21) *(Sprint 5)* |
 | `admin/40-search-students-empty.png` | Search "chair" as the Facilities admin: Students (0) tab with "No students match “chair”. Student search looks at name, student ID and email." (FB-21) *(Sprint 5)* |
 | `admin/41-top-bar-1024.png` | A-01 at 1024 px as the Facilities admin (longest role line): search left, brand centred, bell icon, name only, Log out; nothing overlaps (FB-21) *(Sprint 5)* |
+
+## Chat assistant (CH-01, Sprint 6)
+
+| File | Shows |
+|---|---|
+| `chat/01-student-chips.png` | S-01 as Rafiq Hasan with the panel open (380 px box, bottom right): greeting and the student chips; the note under the message box (NFR-03) |
+| `chat/02-student-track-answer.png` | Track a complaint → UF-0003: status, location, due date, students affected, latest step and the S-04 link (VR-01 full view for the reporter) |
+| `chat/03-student-explain.png` | What can I ask? → Explain a rule → Reopen window: the fixed text (7 days, D4) and the link; Another topic |
+| `chat/04-student-duplicate-me-too.png` | As Zubair Ahmed: New complaint → Air conditioning, SAC, 304 → UF-0002 with the VR-01 summary and Me too; Continue, Change, Cancel (C-03) |
+| `chat/05-student-new-complaint-card.png` | The new complaint card: category and location read-only, title, description, attachments, Submit (the S-02 form, posting to `student:complaint_new`) |
+| `chat/06-student-done.png` | After Submit: S-04 for UF-0016 with the page's message; the panel opens by itself (FB-22) and shows "✓ Done: UF-0016 submitted and sent to IT Services." once, with **Track UF-0016** and **Menu** |
+| `chat/07-student-fallback.png` | A message the chips-only assistant can't read: "I didn't catch that. Pick one:" with the chips |
+| `chat/08-phone-student-my-complaints.png` | 375 px: the bottom sheet with My complaints, 5 rows each with an **Open** chip (FB-22), "Showing 5 of 9 · Open the full list" |
+| `chat/09-dept-admin-chips.png` | A-01 as Farhan Kabir (IT Services) with the Dept Admin chips |
+| `chat/10-dept-admin-attention.png` | Needs attention: New 2, Overdue 1, Due in next 3 days 1, Most supported (none, with the A-01 empty text): the A-01 numbers; each row has an **Open** chip (FB-22) |
+| `chat/11-dept-admin-verify-card.png` | Open a complaint → UF-0012 → Verify → High → In 3 days: the Verify card with priority and due date (the A-03 form) |
+| `chat/12-dept-admin-done.png` | After Verify: A-03 UF-0012 Verified, High priority; the panel opens by itself with "✓ Done: UF-0012 is now Verified." and the next step: **Next: Start work**, Add note, Menu (FB-22) |
+| `chat/13-dept-admin-fallback.png` | The fallback for a Dept Admin, with the admin chips |
+| `chat/14-super-admin-chips.png` | A-01 as Tanvir Ahmed (Super Admin) with the Super Admin chips |
+| `chat/15-super-admin-report-overview.png` | Reports → Overview: the SA-01 cards with their rules ("5.8 days (5 resolved in period, including reopened)") and "Open Reports with this period" |
+| `chat/16-super-admin-suspend-card.png` | Student record → "priya" → the Suspend chip (the A-05 button, I-115): the Suspend card for Priya Saha (posts to `console:user_state`) |
+| `chat/17-super-admin-done.png` | After Suspend: A-05 Priya Saha, Suspended; "✓ Done: Priya Saha's account was suspended." with "What next?" and the role's chips (no complaint, so no next step) |
+| `chat/18-super-admin-fallback.png` | The fallback for the Super Admin, with the Super Admin chips |
+| `chat/19-phone-super-admin-scorecard.png` | 375 px: Reports → Department scorecard, "now" and "in period" stated |
+| `chat/20-super-admin-report-to-tracking-id.png` | Reports → ("Which report?" waiting, with Cancel and **Menu**) → typed "UF-0010": the report question is dropped and UF-0010 opens with its actions (FB-22) |
+| `chat/21-phone-dept-admin-next-step.png` | 375 px: Open a complaint → UF-0006 → Start review → the card's button: A-03 opens with the sheet open on its own, "✓ Done: UF-0006 is now Under review." and **Next: Verify**, Reject, Add note, Menu (FB-22) |
 
 ## Final mockups (CR-15)
 

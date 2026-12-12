@@ -11,6 +11,7 @@ urlpatterns = [
     path("student/", include("complaints.urls")),
     path("console/", include("console.urls")),
     path("notifications/", include("notifications.urls")),
+    path("assistant/", include("assistant.urls")),  # C-19 (Sprint 6)
     # Django admin stays at /django-admin/ to avoid confusion with the console.
     path("django-admin/", admin.site.urls),
 ]

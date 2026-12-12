@@ -6,19 +6,20 @@ def defined(prefix,src):
     return set(re.findall(r'^\| ('+prefix+r'-\d+) \|',src,re.M))
 defs={'C':defined('C',D['02_requirements.md']),'OP':defined('OP',D['02_requirements.md']),'VR':defined('VR',D['02_requirements.md']),
 'NFR':defined('NFR',D['02_requirements.md']),'UC':defined('UC',D['06_diagram_blueprint.md']),'FB':defined('FB',D['08_iteration_log.md']),'CR':defined('CR',D['08_iteration_log.md'])}
-scr=set(re.findall(r'^### ((?:P|S|A|SA)-\d+)',D['04_screens.md'],re.M))
+scr=set(re.findall(r'^### ((?:P|S|A|SA|CH)-\d+)',D['04_screens.md'],re.M))
 for x in re.findall(r'^### A-06 Notifications · (A-07)',D['04_screens.md'],re.M): scr.add(x)
 print('Screens defined:',len(scr),sorted(scr))
 issues=[]
-# IDs that 07/08 name before 02 defines them (docs/07, CR-18): listed separately, not issues.
-PLANNED={'C-19'}
+# IDs that 07/08 name before 02 defines them: listed separately, not issues.
+# Empty since Sprint 6: C-19 is defined in 02 (CR-18).
+PLANNED=set()
 planned_seen=set()
 for fn,t in D.items():
     for m in re.finditer(r'\b(C|OP|VR|NFR|UC|FB|CR)-(\d+)\b',t):
         k=m.group(0)
         if k in PLANNED and k not in defs[m.group(1)]: planned_seen.add(k); continue
         if k not in defs[m.group(1)]: issues.append(f'{fn}: undefined {k}')
-    for m in re.finditer(r'\b((?:SA|S|A|P)-\d\d)\b',t):
+    for m in re.finditer(r'\b((?:SA|S|A|P|CH)-\d\d)\b',t):
         if m.group(1) not in scr: issues.append(f'{fn}: undefined screen {m.group(1)}')
 # URL names in 04 vs 05
 u05=set(re.findall(r'^\| (\w+) \| `(\w+)` \|',D['05_data_dictionary.md'],re.M)); u05={f'{a}:{b}' for a,b in u05}

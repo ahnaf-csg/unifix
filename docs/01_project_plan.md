@@ -21,7 +21,7 @@ The foundation (workflow states and data dictionary) is fixed during the design 
 | Sprint 3 | Workflow methods (start review, verify with due date, reject, start work, resolve with proof photo, withdraw (C-10), add note) and `allowed_actions(user)`; admin console: A-02 queue with filters and search, A-03 detail with the 5 action buttons and Add note, console file view; S-04 Withdraw; notifications list, mark all read and bell count (C-11), latest notifications on S-01; optional gender and avatars (CR-13); NSU Navy chrome (CR-14); seed uses the real methods | Full complaint lifecycle up to Resolved |
 | Sprint 4 | Confirm fix, reopen and rate (C-09, C-17); reassign (C-13); user records A-04, A-05, SA-02, SA-03 (C-12); A-01 dashboard cards and tables (C-14); Reject reasons dropdown (FB-17) | All workflow actions and user records |
 | Sprint 5 | A-01 charts and SA-01 reports (C-14); top-bar search (C-18); polish pass | All core features |
-| Sprint 6 | Chat assistant for every role (planned C-19, FB-20, CR-18), reusing the SA-01 report and C-18 search functions; scope set in its doc-first commit | Planned |
+| Sprint 6 | Chat assistant for every role (C-19, FB-20, CR-18): CH-01 panel and chips on every signed-in page, read-only answers from the pages' functions (reports, search, queue, dashboard), every action as a confirm card posting to the existing URL, an optional language model that only fills in fields (`03` §8) | Every action reachable from chat; final release `v1.0` |
 | P3. Testing and finalization | Test cases, bug fixes, demo script, final report, optional features if time allows | Final report and demo |
 
 Sprint length and dates are set once the semester deadlines are confirmed.

@@ -4,9 +4,9 @@ User stories for the three roles, with acceptance criteria linked to the rules i
 
 **Format.** *As a <role>, I want <goal>, so that <benefit>.* Each acceptance criterion (AC) is a checkable statement; a criterion that enforces a rule names it. Stable IDs `US-xx` follow the rule in `00_README.md` §3: never reused, removed stories are marked *(removed)*.
 
-**Status.** `v0.2` = built in Sprint 1, `v0.3` = Sprint 2, `v0.4` = Sprint 3 (tags on `main`), `v0.5` = Sprint 4 (tags on `main`). `S5` = built in Sprint 5 on `feature/sprint-5` (`v0.6` after the merge). *Partial* = some criteria built, the rest planned (named in the story).
+**Status.** `v0.2` = built in Sprint 1, `v0.3` = Sprint 2, `v0.4` = Sprint 3 (tags on `main`), `v0.5` = Sprint 4, `v0.6` = Sprint 5 (tags on `main`). `S6` = built in Sprint 6 on `feature/sprint-6` (`v1.0` after the merge). *Partial* = some criteria built, the rest planned (named in the story).
 
-**Scope.** Core features only (C-01 to C-18). Optional features (OP-xx) get stories when they are picked for a sprint.
+**Scope.** Core features only (C-01 to C-19). Optional features (OP-xx) get stories when they are picked for a sprint.
 
 ## 1. Story-to-Sprint Map
 
@@ -15,7 +15,7 @@ User stories for the three roles, with acceptance criteria linked to the rules i
 | US-01 | All | Log in on the right tab | C-01 | UC-02 | P-01 | v0.2 |
 | US-02 | All | Manage my profile and password | C-15 | UC-22 | S-06, A-07 | v0.2 (gender and avatar v0.4) |
 | US-03 | All | See my notifications | C-11 | UC-21 | S-05, A-06, top bar | v0.4 |
-| US-04 | All | Search within what I may see | C-18 | UC-23 | S-03, A-02, top bar | List search v0.3/v0.4; top bar S5 |
+| US-04 | All | Search within what I may see | C-18 | UC-23 | S-03, A-02, top bar | List search v0.3/v0.4; top bar v0.6 |
 | US-05 | Student | Register with my NSU email | C-01 | UC-01 | P-02 | v0.2 |
 | US-06 | Student | Check for similar issues first | C-03 | UC-04 | S-02 | v0.3 |
 | US-07 | Student | Support an existing issue ("Me too") | C-03 | UC-05 | S-02, S-04 | v0.3 |
@@ -33,15 +33,18 @@ User stories for the three roles, with acceptance criteria linked to the rules i
 | US-19 | Dept Admin | Resolve with proof | C-07 | UC-15 | A-03 | v0.4 |
 | US-20 | Dept Admin | Add public or internal notes | C-08 | UC-16 | A-03 | v0.4 |
 | US-21 | Dept Admin | Open evidence files safely | C-02 | UC-11 | A-03 | v0.4 |
-| US-22 | Dept Admin | See my department at a glance | C-14 | – | A-01 | Cards, tables v0.5; charts S5 |
+| US-22 | Dept Admin | See my department at a glance | C-14 | – | A-01 | Cards, tables v0.5; charts v0.6 |
 | US-23 | Dept Admin | View student records | C-12 | UC-17 | A-04, A-05 | v0.5 |
 | US-24 | Super Admin | Act on any department's complaint | C-13 | UC-11 to UC-16 | A-02, A-03 | v0.4 |
 | US-25 | Super Admin | Reassign a misrouted complaint | C-13 | UC-19 | A-03 | v0.5 |
 | US-26 | Super Admin | Manage user accounts | C-12 | UC-18 | SA-02, SA-03, A-05 | v0.5 |
-| US-27 | Super Admin | View campus-wide reports | C-14 | UC-20 | SA-01 | S5 |
+| US-27 | Super Admin | View campus-wide reports | C-14 | UC-20 | SA-01 | v0.6 |
 | US-28 | Super Admin | Configure departments and categories | C-16 | – | Django admin | v0.2 |
+| US-29 | Student | Report and follow up my complaints in the chat | C-19 | UC-24 | CH-01 | S6 |
+| US-30 | Dept Admin | Work my department's complaints from the chat | C-19 | UC-24 | CH-01 | S6 |
+| US-31 | Super Admin | Run reports and manage accounts from the chat | C-19 | UC-24 | CH-01 | S6 |
 
-**Count:** 28 stories, all built: 25 in v0.2 to v0.5; US-04 and US-22 completed and US-27 built in Sprint 5 (S5).
+**Count:** 31 stories, all built: 25 in v0.2 to v0.5; US-04 and US-22 completed and US-27 built in v0.6; US-29 to US-31 in Sprint 6 (C-19, `S6`, `v1.0` after the merge).
 
 ## 2. All Roles
 
@@ -77,14 +80,14 @@ Code: `accounts/views.py`, `accounts/forms.py`, `templates/accounts/profile.html
 
 Code: `notifications/models.py`, `notifications/views.py`, `notifications/context_processors.py`, `templates/notifications/list.html`.
 
-### US-04 Search within what I may see · List search v0.3/v0.4; top bar S5
+### US-04 Search within what I may see · List search v0.3/v0.4; top bar v0.6
 *As a user, I want to search by tracking ID or keywords, so that I can find a complaint quickly.*
 
 - AC1: Student search (S-03) matches tracking ID, title and room, within own and supported complaints only. *(v0.3)*
 - AC2: Admin queue search (A-02) matches tracking ID, title, room, reporter name, student ID and email, within the admin's scope; first or last name alone is enough ("contains" matching). *(v0.4)*
 - AC3: Results never include records outside the user's scope; out-of-scope searches return no results, not an error (VR-14, VR-01, VR-02).
-- AC4: The top-bar search sends each role to its own list page with `?q=`; an exact tracking ID the user may see opens that complaint directly. *(S5)*
-- AC5: Admins can also find students (A-04) and the Super Admin users (SA-02). *(S5)*
+- AC4: The top-bar search sends each role to its own list page with `?q=`; an exact tracking ID the user may see opens that complaint directly. *(v0.6)*
+- AC5: Admins can also find students (A-04) and the Super Admin users (SA-02). *(v0.6)*
 
 ## 3. Student
 
@@ -240,13 +243,13 @@ Code: `Complaint.add_note()`, `Complaint.can_add_note(user)`.
 - AC1: Evidence and proof files open through `console:attachment`, which checks permission first (NFR-03).
 - AC2: Files of another department's complaint return "not found" (VR-02).
 
-### US-22 See my department at a glance · Cards, tables v0.5; charts S5
+### US-22 See my department at a glance · Cards, tables v0.5; charts v0.6
 *As a department admin, I want a dashboard of my department's workload, so that I can spot overdue and popular issues.*
 
-- AC1: Cards: New, In progress, Overdue, Resolved this week, Average rating. *(S4)*
-- AC2: Tables: Overdue (by due date), Due in next 3 days, Most supported. *(S4)*
-- AC3: Each card or row opens A-02 filtered, or A-03; a card's number equals the rows it opens. *(S4)*
-- AC4: Charts: by status, by category, weekly trend for the last 8 weeks; static, no animation. *(S5)*
+- AC1: Cards: New, In progress, Overdue, Resolved this week, Average rating. *(v0.5)*
+- AC2: Tables: Overdue (by due date), Due in next 3 days, Most supported. *(v0.5)*
+- AC3: Each card or row opens A-02 filtered, or A-03; a card's number equals the rows it opens. *(v0.5)*
+- AC4: Charts: by status, by category, weekly trend for the last 8 weeks; static, no animation. *(v0.6)*
 - AC5: Super Admin sees the same page for all departments; no gender anywhere (VR-16).
 
 Until S4 the page is a placeholder showing the real department and category table (the Update 1 package shows a labelled shell with placeholder cards).
@@ -280,7 +283,7 @@ Until S4 the page is a placeholder showing the real department and category tabl
 - AC3: Delete is soft and asks for confirmation; suspended and deleted accounts cannot log in (VR-11).
 - AC4: The users list filters by role, department and account state.
 
-### US-27 View campus-wide reports · S5
+### US-27 View campus-wide reports · v0.6
 *As the super admin, I want campus-wide reports, so that I can compare departments and find problem locations.*
 
 - AC1: Cards: Total open, Overdue, Average resolution time (days), Average rating, Active students (and suspended count).
@@ -296,11 +299,38 @@ Until S4 the page is a placeholder showing the real department and category tabl
 
 Code: `complaints/admin.py`, `accounts/admin.py`.
 
-## 6. Coverage Check
+## 6. Chat Assistant (C-19, Sprint 6)
+
+### US-29 Report and follow up my complaints in the chat · S6
+*As a student, I want to report an issue and follow it up by typing or tapping in a chat box, so that I don't have to find the right page.*
+
+- AC1: The chat panel (CH-01) is on every signed-in page; my chips are New complaint, Track a complaint, My complaints, Search, Notifications, Profile, What can I ask?; with no language model the chips still do everything.
+- AC2: New complaint asks for category, building and room, then shows similar open complaints first with Me too, as on S-02 (VR-01, VR-09); the card asks for title, description and files and posts to S-02's own URL (VR-07, VR-08).
+- AC3: I can track a complaint by tracking ID: my own in full, a supported one in the limited view, others "I can't find that complaint" (VR-01).
+- AC4: Withdraw, Confirm fix, Reopen (with a reason) and Rate come as confirm cards with the S-04 forms; an action not available now gives the page's hint (VR-03, VR-04, VR-06, VR-10).
+- AC5: After I submit a card I see the normal page and message; opening the chat again shows "✓ Done: …" once.
+
+### US-30 Work my department's complaints from the chat · S6
+*As a department admin, I want to ask what needs attention and act on complaints from the chat, so that I can work quickly between pages.*
+
+- AC1: "Needs attention" gives New, Overdue, Due in next 3 days and Most supported with the same numbers as A-01; Queue gives A-02 rows for the same filters, at most 5, with a link to the full list.
+- AC2: Opening a complaint shows its facts and the actions available now as chips; another department's complaint is "I can't find that complaint" (VR-02).
+- AC3: Start review, Verify (priority, due date later than today), Reject (reason, details for Other), Start work, Mark resolved (note, optional proof photo) and Add note (public or internal) come as confirm cards with the A-03 forms (VR-03 to VR-05).
+- AC4: A student record answer links to A-05 only for students in my scope (VR-02).
+
+### US-31 Run reports and manage accounts from the chat · S6
+*As the super admin, I want report figures and account actions in the chat, so that I can answer questions without opening several pages.*
+
+- AC1: Every Dept Admin answer and card works for every department.
+- AC2: Reports give each SA-01 figure with its rule and period ("5.8 days (5 resolved in period, including reopened)") and link to SA-01 with the same period.
+- AC3: Reassign (department, reason), Suspend and Reactivate come as confirm cards; never on my own account (VR-12); Delete user, Add user and Edit user stay on their pages (links).
+- AC4: Find a user gives the SA-02 rows for the same search and filters.
+
+## 7. Coverage Check
 
 | Check | Result |
 |---|---|
-| Every core feature C-01 to C-18 has at least one story | Yes |
-| Every use case UC-01 to UC-23 has a story | Yes (UC-04 → US-06; UC-11 to UC-16 → US-14 to US-20) |
+| Every core feature C-01 to C-19 has at least one story | Yes (C-19 → US-29 to US-31) |
+| Every use case UC-01 to UC-24 has a story | Yes (UC-04 → US-06; UC-11 to UC-16 → US-14 to US-20; UC-24 → US-29 to US-31) |
 | Every rule VR-01 to VR-16 appears in at least one AC | Yes |
-| Stories shown in Update 1 (`v0.3-sprint2` + A-01 shell) | US-01, US-02, US-05 to US-09, US-28; US-04 AC1. Three updates in total (`07`): Update 2 and Update 3 (the final one, Dec 2026, with Sprint 5) are set after the instructor's feedback |
+| Stories shown in Update 1 (`v0.3-sprint2` + A-01 shell) | US-01, US-02, US-05 to US-09, US-28; US-04 AC1. Three updates in total (`07`): Update 2 and Update 3 (the final one, Dec 2026, with Sprint 6, `v1.0`) are set after the instructor's feedback |

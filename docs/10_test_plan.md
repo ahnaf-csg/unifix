@@ -69,6 +69,7 @@ Rules:
 | C-18 search, VR-14, exact tracking ID, admin tabs (Sprint 5) | TC-106 to TC-108, TC-111 |
 | A-03 Rated history entry (Sprint 5) | TC-112 |
 | FB-21 top bar columns, empty Students and Users tabs (Sprint 5) | TC-113 |
+| C-19 chat assistant: endpoint, panel, chips, read answers, language model and fallback, field checks, cards, ✓ Done (Sprint 6) | TC-114 to TC-142 |
 
 ## 3. Test Cases
 
@@ -161,7 +162,7 @@ Rules:
 | TC-75 | `complaints/tests.py` | Reporter and IT admin open S-05/A-06; mark all read by GET, then POST | Own notifications only, newest first, links to S-04 (student) or A-03 (admin), unread highlighted; bell "2 unread"; opening reads nothing; GET 405; POST marks only own as read |
 | TC-76 | `complaints/tests.py` | S-01 with six notifications | The 5 newest, with a link to S-05 |
 | TC-77 | `complaints/tests.py` | Withdraw on S-04 as supporter, stranger, reporter (GET and POST); a complaint under review | No button and refused; 404; 405 then withdrawn with a message and no button; no button |
-| TC-78 | `complaints/tests.py` | A-02 as IT admin, FAC admin, Super Admin with each filter, search and sort; as a student | Open complaints of the own department by default, soonest due first, no due date last; filters, `?q=` (name, email) and `department` (Super Admin only) work; overdue row flagged; another department's ID finds nothing; student 403 |
+| TC-78 | `complaints/tests.py` | A-02 as IT admin, FAC admin, Super Admin with each filter, search and sort; as a student | Open complaints of the own department by default, most recently updated first (Sprint 6, FB-22; was: soonest due first, no due date last); `sort=due`: soonest due first, no due date last; filters, `?q=` (name, email) and `department` (Super Admin only) work; overdue row flagged; another department's ID finds nothing; student 403 |
 | TC-79 | `complaints/tests.py` | A-03 for own admin, other admin, student, Super Admin; reporter with gender female | 200, 404, 403, 200; reporter card with counts, neutral avatar, no gender, disabled A-05 link; history with names, Me too grouped, internal note marked |
 | TC-80 | `complaints/tests.py` | Action bar on Submitted, Under review, Closed | Start review as a plain button; forms only for enabled actions; hints; all five "Not available" and no Add note on Closed |
 | TC-81 | `complaints/tests.py` | POST each action as own admin; other admin; `reassign`; GET; verify while Submitted; bad due date; blank reason; PDF proof; valid resolve with photo; internal note | Redirect to A-03 with a message; 404; 404; 405; 400 with the error shown; 400 with the form open; 400; 400; resolved with a `console:attachment` link; internal note stored |
@@ -204,6 +205,42 @@ Existing tests whose expected values changed (CR-16): TC-49 (accepts the rating'
 | TC-111 | `complaints/tests.py` | Top bar and search tabs per role | Search form posts `q` to S-03 or A-02 and shows the current `q`; Dept Admin tabs Complaints (n) and Students (n), Super Admin also Users (n), counts as on each page; no tabs without `q`; Reports sidebar link enabled; no "Sprint 5" or `link-disabled` left; favicon linked |
 | TC-112 | `complaints/tests.py` | A-03 history of a rated complaint | Last entry "Rated 4 ★" by the reporter, with the comment |
 | TC-113 | `complaints/tests.py` | Top bar as the Facilities admin; search "chair" on A-04 and (Super Admin) SA-02; login page (FB-21) | Search form `topbar-left` before the `brand` and `topbar-right`; no `topbar-middle`, `topbar-tools` or `topbar-center`; Students (0) tab says "No students match “chair”. Student search looks at name, student ID and email." and SA-02 the Users text; no explanation without a search; login shows the brand only |
+
+### Sprint 6 (CR-18)
+
+Every chat test runs without the network: a base class sets `LLM_API_KEY` empty and makes `requests.post` fail the test if it is called; tests of the language model patch `parse_message()` or `requests.post` with fixed JSON.
+
+| ID | File | Case | Expected |
+|---|---|---|---|
+| TC-114 | `assistant/tests.py` | `assistant:chat` signed out, GET, without a CSRF token | Login redirect (nothing answered); 405; 403 |
+| TC-115 | `assistant/tests.py` | Pages for each role and signed out; `{"open": true}` for each role | Panel and `assistant.js` on signed-in pages only; the role's chips; no admin chips for a student |
+| TC-116 | `assistant/tests.py` | help, profile, notifications per role | The role's intents; profile link; latest notifications with links, unread count; Mark all read offered only when unread |
+| TC-117 | `assistant/tests.py` | Student track: own, supported, another student's, typed tracking ID | Full facts; limited view without description or names (VR-01); "I can't find that complaint"; the ID is picked up without the language model |
+| TC-118 | `assistant/tests.py` | Student my_complaints (with a status) and search | Rows and counts equal S-03 for the same parameters; at most 5 rows with "Showing 5 of n" and the S-03 link |
+| TC-119 | `assistant/tests.py` | attention and queue as the Facilities admin and the Super Admin | Numbers equal A-01 and A-02 (`queue_rows()`), own department only (VR-02) |
+| TC-120 | `assistant/tests.py` | show_complaint: own department, other department (Dept Admin), Super Admin | Facts and enabled actions as chips, disabled ones with the page's hint; "I can't find that complaint"; any department |
+| TC-121 | `assistant/tests.py` | report (each name, default and given period) as the Super Admin; as a Dept Admin and a student | Figures equal SA-01 with the rule stated ("5.8 days (5 resolved in period, including reopened)") and the SA-01 link with the same period; refused for the others |
+| TC-122 | `assistant/tests.py` | find_user and student_record | Rows equal SA-02 (`user_rows()`); A-05 link inside the scope only; "I can't find that person" outside it |
+| TC-123 | `assistant/tests.py` | `parse_message()` with `requests.post` patched: good JSON, HTTP 400 on `response_format`, timeout, bad JSON, missing settings | The dict; one retry without `response_format`; `None`; `None`; `None` without a call |
+| TC-124 | `assistant/tests.py` | What reaches the language model | Only the typed text, the role's intents and the menu lists; no complaint description, no names from the database, no password |
+| TC-125 | `assistant/tests.py` | Field checks on the model's reply: a student asking to verify, an inactive category, an unknown building, a past due date | Refused with a plain reply; nothing stored |
+| TC-126 | `assistant/tests.py` | Slot filling without the language model; a typed choice that matches no choice; Cancel | Each missing field asked in turn; asked again with the chips; state cleared |
+| TC-127 | `assistant/tests.py` | Language model off or failing | "I didn't catch that. Pick one:" with the chips |
+| TC-128 | `assistant/tests.py` | new_complaint with and without duplicate matches | Matches with VR-01 fields and a Me too card or labels; the card posts to `student:complaint_new` with the `ComplaintForm` field names, location hidden, multipart |
+| TC-129 | `assistant/tests.py` | Student cards withdraw, confirm, reopen, rate; a disabled action | URL and field names of the S-04 forms; the page's hint instead of a card |
+| TC-130 | `assistant/tests.py` | Admin cards start_review, verify, reject, start_work, resolve, note; Dept Admin on another department | URL and field names of the A-03 forms; refused |
+| TC-131 | `assistant/tests.py` | Super Admin cards reassign, suspend, reactivate; own account; a Dept Admin asking to reassign; a student record and Find a user without the model (I-115) | `ReassignForm` and `console:user_state`; refused; refused; no delete card anywhere; Suspend or Reactivate as a chip for one account that fits, none for several matches or a Dept Admin |
+| TC-132 | `assistant/tests.py` | Posting each card's form to its URL | The same history rows, rating or account change as the page buttons |
+| TC-133 | `assistant/tests.py` | ✓ Done after a card post; after a failed post; logout | Shown once, then gone; not shown; session keys gone |
+| TC-134 | `assistant/tests.py` | A waiting choice typed loosely, model on (patched) and off | One `parse_field()` call with only the field and its choices; a valid answer fills the field, an invalid or empty one asks again with chips; with the model off no call |
+| TC-135 | `assistant/tests.py` | explain: a topic picked (chip or model), an unknown topic, fix_time per role | The fixed text and link; the topics as chips; the SA-01 link for the Super Admin only |
+| TC-136 | `assistant/tests.py` | A student types "verify UF-0006" with the model faked to answer `none`; "verify UF-0006 with high priority" faked as `confirm`; "please confirm the fix, I verified it works" faked as `confirm`; an unrelated message answered `none`; the system prompt (I-116) | "That isn't something you can do here." with the chips, no card, no "confirm" opener (both verify messages); the normal Confirm fix card; the chips fallback; the prompt tells the model to answer `none` |
+| TC-137 | `assistant/tests.py` | "✓ Done" after Start review, Verify, Start work and Mark resolved (IT admin); after a new complaint and Confirm fix (student); after Reassign (Super Admin); after Suspend (FB-22) | The complaint's next enabled actions as chips, the first "Next: <label>", Add note, then Menu; Track <ID>; Rate <ID>; Open <ID>; "What next?" and the role's chips |
+| TC-138 | `assistant/tests.py` | A page after a card's post, an ordinary page, a page after a failed post (FB-22) | The panel rendered open with `data-chat-auto-open` only when a "✓ Done" line is waiting; otherwise `hidden` |
+| TC-139 | `assistant/tests.py` | Needs attention, Queue (admin); My complaints, Search (student); tapping a row's Open chip (FB-22) | Each row has an Open chip with its tracking ID (`show_complaint` or `track`); tapping it gives the complaint's answer |
+| TC-140 | `assistant/tests.py` | The chat's queue with no sort and with `due` (FB-22) | Rows equal A-02's: most recently updated first by default; soonest due first for `due` |
+| TC-141 | `assistant/tests.py` | Reopening the panel after several answers (FB-22) | Only the latest assistant message has chips; older ones none; a pending card still shown with its form |
+| TC-142 | `assistant/tests.py` | While a question waits: a bare tracking ID, a chip label ("Queue", "Find a user"), the Menu chip; a tracking ID as the answer to a tracking ID question (FB-22) | The waiting request is dropped and the new one answered; Menu shows the role's chips; the ID fills the field |
 
 ## 4. Manual Checklist (each sprint)
 
@@ -261,6 +298,18 @@ From Sprint 5 (fresh database, `seed_demo` run twice: the second run reports 0 n
 37. Top bar at 1000, 900, 700 and 640 px: one row, search and bell as icons, no overlap with the wordmark; focusing the search widens it. Below 640 px the tools move to a second row.
 38. Repeat 32, 34 and 36 at 375 px: no sideways page scroll; charts fit their cards; stat cards two per row.
 
+From Sprint 6 (fresh database, `seed_demo` run twice), first with `LLM_API_KEY` empty, then with a language model set up (README, "Chat assistant"):
+
+39. Every signed-in page has **Ask UniFix** at the bottom right; signed-out pages have none. Open it: "Hi <name>. What can I help you with?" and the role's chips. At 640 px and up the panel is the 380 px box (check 700, 900, 1280 px); at 375 px it is a full-width bottom sheet. Close and Esc close it.
+40. As Rafiq: Track a complaint → UF-0003 (full facts and the S-04 link); My complaints (5 rows, "Showing 5 of n", the link opens S-03); What can I ask? → Explain a rule → Reopen window (the fixed text). A typed message with no model gives "I didn't catch that. Pick one:".
+41. As Zubair: New complaint → Air conditioning, SAC, 304 → UF-0002 with Me too. As Rafiq: New complaint → Lab computers, NAC, 701 → the card; fill in title and description, Submit: S-04 opens with the page's message; reopen the chat: "✓ Done: UF-… submitted and sent to IT Services." once, gone on the next page.
+42. As Rafiq on UF-0001 (Resolved): Reopen → a reason → the card says "You can reopen until <date>"; Cancel removes it. As Sakib Hossain, Reopen UF-0015 gives "Reopen window ended <date>" and no card (D4).
+43. As `it.admin@northsouth.edu`: Needs attention equals A-01; Open a complaint → UF-0012 → Verify → High → In 3 days → Verify: A-03 shows Verified; ✓ Done once. Typing a due date of today is refused with the VerifyForm message (VR-05). UF-0003 (Facilities) gives "I can't find that complaint" (VR-02).
+44. As the Super Admin: Reports → Overview shows the SA-01 figures with "5.8 days (5 resolved in period, including reopened)" and "Open Reports with this period" opens SA-01 with the same dates. Student record → "priya" → Suspend → the card → Suspend: A-05 shows Suspended; ✓ Done. Your own account gives "You can't change your own account here."; there is no Delete in the chat.
+45. With a model set up: "the projector in NAC 512 is not working" starts a new complaint with Projector & AV, NAC, 512; "verify UF-0006 high priority due in 3 days" (IT admin) shows the Verify card; answering "Which priority?" with "pretty urgent" is read once and checked, or asked again. Stop the service (or set a wrong key): the fallback and chips appear, and the server log has only the error type.
+46. Repeat 40, 43 and 44 at 375 px: the bottom sheet scrolls, cards fit, no sideways page scroll.
+47. FB-22, by tapping only: as `it.admin@northsouth.edu`, Open a complaint → UF-0006 → Start review → the card's button: A-03 opens with the panel open on "✓ Done" and "Next: Verify" first; tap it, pick High and In 3 days, Verify; then Next: Start work, then Next: Mark resolved (type a note). As Rafiq, submit a new complaint: S-04 opens with the panel open and **Track UF-…**. As the Super Admin, Reports → (Which report?) type `UF-0010`: the report question is dropped and UF-0010 opens. Reload any page: the panel stays closed. A-02 lists the most recently updated complaint first. Repeat at 375 px.
+
 ## 5. Planned for Later Sprints
 
 | Sprint | Rules to cover |
@@ -269,3 +318,4 @@ From Sprint 5 (fresh database, `seed_demo` run twice: the second run reports 0 n
 | 3 | VR-02, VR-03, VR-04 (reject reason, resolve note), VR-05, VR-16; workflow methods and their history and notifications (`03` §4), `allowed_actions(user)`, A-02 filters and search, A-03 action bar, console files, notifications list and bell, S-04 Withdraw, seed on the real methods. Test cases TC-62 onwards are added here with the code. |
 | 4 | VR-04 (reopen reason), VR-06, VR-10, VR-12, VR-13 (SA-03), VR-14 (A-04/A-05 scope). Done: TC-83 to TC-98 |
 | 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts, `suspended_at`, seed UF-0015 (D4), A-03 Rated entry: TC-99 to TC-113 (CR-17; TC-113 from FB-21), written in Sprint 5 |
+| 6 | C-19 chat assistant through the existing rules (VR-01 to VR-14), NFR-03 (what the language model sees): TC-114 to TC-142 (CR-18; TC-136 from I-116, TC-137 to TC-142 from FB-22), written in Sprint 6 |

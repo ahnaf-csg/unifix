@@ -130,6 +130,17 @@ Purpose: confirm that requirements, workflow, screens, data dictionary, diagrams
 | I-104 | The mockups README says UF-0015 is "not shown anywhere", but the Sprint 5 seed adds UF-0015 | Low | README line updated at the Sprint 5 handover | `mockups/final/README.md` |
 | I-105 | `04` SA-01 did not read `ComplaintUpdate`, which the scorecard "Reopened" counts | Low | Added to its R line | 04 |
 | I-106 | R-01–R-36 Sprint 3 checklist: superseded by the test suite and the Sprint 5 browser check | Low | Not carried over; no separate list kept | 09 |
+| I-107 | A new complaint card with editable category and location would let a student skip the duplicate check (`03` §6) | Medium | Location read-only on the card with a Change chip that repeats the check (G1) | 03, 04, 05, 07 |
+| I-108 | Withdraw, Add note, Reassign, Me too and Suspend/Reactivate are not in `allowed_actions()` or `student_actions()`, which the plan named as the chat's availability check | Low | `action_check()` uses the existing method or constant for each (`ALLOWED_FROM`, `can_add_note()`, `can_manage_account()`, the S-02 labels) | 05 |
+| I-109 | The A-02 and SA-02 filters and the A-01 "Due in next 3 days" and "Most supported" tables were written inside the views, so the chat could not give the same rows | Low | Moved unchanged to `queue_rows()`, `user_rows()`, `due_soon()`, `most_supported()`; `student_scope()` to `accounts/permissions.py` | 05 |
+| I-110 | Chips-only use needs a way to fill free-text and choice fields without the language model | Low | Slot filling: the field asked for is filled by the next typed message; choices must match (G4) | 03, 05, 07 |
+| I-111 | `verify_docs.py` knew no `CH-` screen prefix; `04` said 18 screens; `00` listed no CH-xx IDs | Low | CH added to both screen patterns; 19 screens; CH-xx | 00, 04, `verify_docs.py` |
+| I-112 | `07` said the report has 14 items and Update 3 shows Sprint 5; `11` covered C-01 to C-18 only; CLAUDE.md forbade heavy AI features without an OP item | Low | 16 items; Update 3 shows `v1.0`; C-19 covered; CLAUDE.md line for C-19 (CR-18) | 07, 11, CLAUDE.md |
+| I-113 | Sprint 5 leftovers after the `v0.6-sprint5` tag: `08` still had the version planned and CR-17 Accepted; the `07` tag row stopped at `v0.5-sprint4`; `11` status line and US-22 labels said S4/S5; CHANGELOG kept Sprint 5 under Unreleased | Low | Corrected; CHANGELOG `[0.6-sprint5]` | 07, 08, 11, CHANGELOG.md |
+| I-114 | Typed chat messages go to an outside service, which `02` did not mention | Low | NFR-03 line and a note under the message box | 02, 04, 07 |
+| I-115 | Found in the Sprint 6 handover: with no language model, Suspend and Reactivate could only be reached by typing, so chips alone did not cover every Super Admin card | Low | `student_record` and a single `find_user` match offer Suspend or Reactivate as a chip when `account_check()` allows it (TC-131) | 04, 05 |
+| I-116 | Found in the Sprint 6 live check (08, S8): the model sees only the student's intents, so "verify UF-0006 with high priority" was read as `confirm` (twice); the field check stopped it, but the reply began "Good, let's confirm the fix." instead of a refusal | Low | The model answers `none` when nothing fits; `other_role_intent()` finds another role's action named in the text and gives "That isn't something you can do here."; a typed request's opener only after its intent and fields pass the checks (TC-136). The live re-run still gave `confirm`, so the refusal also overrides the role's own intent when the text names another role's action and none of the picked intent's words (`intent_words()`) | 03, 05, 08, 10 |
+| I-117 | FB-22 (Ahnaf's browser review of the chat): no next step after "✓ Done", the line easy to miss with the panel closed, list rows not tappable, A-02 not newest first, old chips replayed live, no way out of a waiting question but Cancel | Low | Guided next-step chips; auto-reopen only for "✓ Done"; Open chips on rows; A-02 and the chat's queue sorted by Last updated by default (`07` Oct 2026 and Q4 amended); latest message only with live chips; a typed tracking ID or chip label, or **Menu**, leaves a waiting question (TC-137 to TC-142, TC-78 updated) | 03, 04, 05, 07, 08, 10 |
 
 ## 3. Traceability Matrix
 
@@ -153,6 +164,7 @@ Purpose: confirm that requirements, workflow, screens, data dictionary, diagrams
 | C-16 Setup | Django admin | – | – | `Department`, `Category` |
 | C-17 Rating | S-01, S-04 | VR-10 | UC-09 | `rate()`, `Rating` |
 | C-18 Search | Top bar → S-03, A-02, A-04, SA-02 | VR-14 | UC-23 | `complaints/search.py`, `visible_complaints()` (`icontains`) |
+| C-19 Chat assistant | CH-01 (every signed-in page) | VR-01 to VR-14 through the existing actions | UC-24 | `assistant` app (`05` §8); no models |
 
 ## 4. Remaining Open Items (decided later, not inconsistencies)
 
