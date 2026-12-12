@@ -36,7 +36,7 @@ Data: the `seed_demo` data as of 31 Oct 2026 plus the Sprint 4 seed additions be
 | SA-01 | Reports: cards, scorecard, hotspots, suspended users, 3 charts, date filter | `../../screenshots/admin/33-reports.png`, `34-phone-reports.png` (mockup: `07-sa01-reports.png`, `-phone.png`) | Real (Sprint 5) | 5 | US-27 | C-14 |
 | SA-02 | Users | `08-sa02-users.png` | Mockup — built in Sprint 4 | 4 | US-26 | C-12 |
 | SA-03 | Add admin | `09-sa03-add-admin.png` | Mockup — built in Sprint 4 | 4 | US-26 | C-12 |
-| CH-01 | Chat assistant on every signed-in page: chips, read answers, confirm cards, ✓ Done, fallback (all roles; 375 px bottom sheet) | `../../screenshots/chat/01` to `19` | Real (Sprint 6, no mockup) | 6 | US-29, US-30, US-31 | C-19 |
+| CH-01 | Chat assistant on every signed-in page: chips, read answers, confirm cards, ✓ Done, fallback (all roles; 375 px bottom sheet) | `../../screenshots/chat/01` to `21` | Real (Sprint 6, no mockup) | 6 | US-29, US-30, US-31 | C-19 |
 | – | Django admin: departments and categories | `../../screenshots/admin/04` to `07` | Real | 1–2 | US-28 | C-16 |
 
 ## Sprint 4 seed additions (required)
