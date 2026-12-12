@@ -326,8 +326,22 @@ def role_chips(user):
     return [{"label": label, "chip": chip, "value": ""} for label, chip in pairs]
 
 
-def render_bot(request, reply):
-    return render_to_string("assistant/reply.html", {"who": "bot", "m": reply}, request=request)
+def render_bot(request, reply, live=True):
+    """One assistant message. live=False: without chips (an older message replayed, FB-22)."""
+    return render_to_string("assistant/reply.html", {"who": "bot", "m": reply, "live": live}, request=request)
+
+
+def log_bot(request, state, reply):
+    """Keep an assistant message in the log in the forms opening() may replay (docs/05 §8):
+    `html` (chips and card), `plain` (chips, no card), `card` (card, no chips), `bare` (neither)."""
+    entry = {"who": "bot", "html": render_bot(request, reply)}
+    card, reply.card = reply.card, ""
+    entry["bare"] = render_bot(request, reply, live=False)
+    if card:
+        entry["plain"] = render_bot(request, reply)
+        reply.card = card
+        entry["card"] = render_bot(request, reply, live=False)
+    state["log"].append(entry)
 
 
 def render_user(request, text):
@@ -390,6 +404,7 @@ def handle(request, payload):
         save_state(request.session, state)
         return html
 
+    done = done_html(request, state)
     reply = Reply()
     if "chip" in payload:
         echo = chip_turn(request, state, str(payload.get("chip", "")), str(payload.get("value", "")), reply)
@@ -400,15 +415,10 @@ def handle(request, payload):
             message_turn(request, state, text, reply)
         else:
             fallback(request.user, reply)
-    html = done_html(request) + (render_user(request, echo) if echo else "") + render_bot(request, reply)
+    html = done + (render_user(request, echo) if echo else "") + render_bot(request, reply)
     if echo:
         state["log"].append({"who": "user", "html": render_user(request, echo)})
-    entry = {"who": "bot", "html": render_bot(request, reply)}
-    if reply.card:
-        # Replayed with the card only while it is still the pending one (opening()).
-        reply.card = ""
-        entry["plain"] = render_bot(request, reply)
-    state["log"].append(entry)
+    log_bot(request, state, reply)
     save_state(request.session, state)
     return html
 
@@ -419,15 +429,24 @@ def opening(request, state):
     message has none."""
     log = state["log"]
     pending = request.session.get("assistant_pending")
+    done = done_html(request, state)  # also logs its "What next?" chips as the latest message
+    bots = [i for i, entry in enumerate(log) if entry["who"] == "bot"]
     cards = [i for i, entry in enumerate(log) if "plain" in entry]
     shown = []
     for i, entry in enumerate(log):
-        live = pending and cards and i == cards[-1]
-        shown.append(entry["html"] if "plain" not in entry or live else entry["plain"])
-    html = "".join(shown)
-    done = done_html(request)
+        if entry["who"] != "bot":
+            shown.append(entry["html"])
+            continue
+        live = i == bots[-1]  # only the latest assistant message keeps live chips (FB-22)
+        if pending and cards and i == cards[-1]:  # the pending card keeps its form
+            key = "html" if live else "card"
+        else:
+            key = ("plain" if "plain" in entry else "html") if live else "bare"
+        shown.append(entry.get(key) or entry.get("plain") or entry["html"])
     if done:
-        return html + done
+        shown[-1] = done  # the ✓ Done line, shown this once
+        return "".join(shown)
+    html = "".join(shown)
     if not log:
         reply = Reply()
         reply.say(f"Hi {request.user.full_name}. What can I help you with?")
@@ -457,9 +476,9 @@ def check_done(request):
     if not pending:
         return
     since = datetime.fromisoformat(pending["since"])
-    line = done_line(request.user, pending["intent"], pending["target"], since)
+    line, tracking_id = done_line(request.user, pending["intent"], pending["target"], since)
     if line:
-        request.session["assistant_done"] = line
+        request.session["assistant_done"] = {"line": line, "intent": pending["intent"], "tracking_id": tracking_id}
         del request.session["assistant_pending"]
         saved = request.session.get("assistant_state")
         if saved:  # a finished card ends its request (docs/05 §8)
@@ -470,49 +489,98 @@ def check_done(request):
 
 
 def done_line(user, intent, target, since):
-    """What the card's post did, read from what it writes (the page's own records), or ""."""
+    """What the card's post did, read from what it writes (the page's own records):
+    (line, tracking ID of the complaint it changed or ""), or ("", "")."""
     if intent in ACCOUNT_CARDS:
         person = User.objects.filter(pk=target).first()
         if person is None:
-            return ""
+            return "", ""
         if intent == "suspend" and person.suspended_at and person.suspended_at >= since:
-            return f"{person.full_name}'s account was suspended."
+            return f"{person.full_name}'s account was suspended.", ""
         if intent == "reactivate" and person.account_state == User.AccountState.ACTIVE:
-            return f"{person.full_name}'s account was reactivated."
-        return ""
+            return f"{person.full_name}'s account was reactivated.", ""
+        return "", ""
     if intent == "mark_all_read":
         unread = user.notifications.filter(is_read=False, created_at__lt=since).exists()
-        return "" if unread else "All notifications marked as read."
+        return ("", "") if unread else ("All notifications marked as read.", "")
     if intent == "rate":
         rating = Rating.objects.filter(complaint__tracking_id=target, student=user, created_at__gte=since).first()
-        return f"{target} rated {rating.stars} ★." if rating else ""
+        return (f"{target} rated {rating.stars} ★.", target) if rating else ("", "")
     updates = ComplaintUpdate.objects.filter(actor=user, action=DONE_ACTION[intent], created_at__gte=since)
     if target:
         updates = updates.filter(complaint__tracking_id=target)
     update = updates.select_related("complaint__department").last()
     if update is None:
-        return ""
+        return "", ""
     complaint = update.complaint
     if intent == "new_complaint":
-        return f"{complaint.tracking_id} submitted and sent to {complaint.department.name}."
-    if intent == "support":
-        return f"You now support {complaint.tracking_id}."
-    if intent == "note":
-        return f"Note added to {complaint.tracking_id}."
-    if intent == "reassign":
-        return f"{complaint.tracking_id} was moved to {complaint.department.name}."
-    return f"{complaint.tracking_id} is now {complaint.get_status_display()}."
+        line = f"{complaint.tracking_id} submitted and sent to {complaint.department.name}."
+    elif intent == "support":
+        line = f"You now support {complaint.tracking_id}."
+    elif intent == "note":
+        line = f"Note added to {complaint.tracking_id}."
+    elif intent == "reassign":
+        line = f"{complaint.tracking_id} was moved to {complaint.department.name}."
+    else:
+        line = f"{complaint.tracking_id} is now {complaint.get_status_display()}."
+    return line, complaint.tracking_id
 
 
-def done_html(request):
-    """The ✓ Done line, shown once (then removed from the session)."""
-    line = request.session.pop("assistant_done", "")
-    if not line:
+# Cards after which the complaint's next A-03 actions are offered (docs/05 §8, FB-22).
+ADMIN_STEPS = {"start_review", "verify", "reject", "start_work", "resolve", "note"}
+MENU_CHIP = {"label": "Menu", "chip": "menu", "value": ""}
+
+
+def next_step_chips(user, intent, tracking_id):
+    """The chips after ✓ Done (FB-22), or None for "What next?" with the role's chips.
+
+    Only the existing methods decide what is offered: allowed_actions(), can_add_note(),
+    student_actions() and action_check(); the views check again when a card is posted.
+    """
+    if not tracking_id:
+        return None
+    try:
+        complaint = get_complaint_for_user(user, tracking_id)
+    except Http404:
+        return None
+    chips = []
+    if intent == "new_complaint":
+        chips.append({"label": f"Track {tracking_id}", "chip": "track", "value": tracking_id})
+    elif intent == "confirm":
+        if any(b["slug"] == "rate" and b["enabled"] for b in complaint.student_actions(user)):
+            chips.append({"label": f"Rate {tracking_id}", "chip": "rate", "value": tracking_id})
+    elif intent == "reassign" and user.is_super_admin():
+        chips.append({"label": f"Open {tracking_id}", "chip": "show_complaint", "value": tracking_id})
+    elif intent in ADMIN_STEPS and not user.is_student():
+        for button in complaint.allowed_actions(user):  # the A-03 buttons, in workflow order
+            if button["enabled"]:
+                label = button["label"] if chips else f"Next: {button['label']}"
+                chips.append({"label": label, "chip": button["slug"], "value": tracking_id})
+        if complaint.can_add_note(user):
+            chips.append({"label": "Add note", "chip": "note", "value": tracking_id})
+        if user.is_super_admin() and not action_check(user, complaint, "reassign"):
+            chips.append({"label": "Reassign", "chip": "reassign", "value": tracking_id})
+    if not chips:
+        return None
+    return chips + [dict(MENU_CHIP)]
+
+
+def done_html(request, state):
+    """The ✓ Done line, shown once (then removed from the session). Its "What next?" chips
+    are logged as the latest message, so reopening the panel still offers them."""
+    done = request.session.pop("assistant_done", None)
+    if not done:
         return ""
+    if isinstance(done, str):  # a line saved before FB-22
+        done = {"line": done, "intent": "", "tracking_id": ""}
+    follow = Reply()
+    follow.say("What next?")
+    follow.chips = next_step_chips(request.user, done["intent"], done["tracking_id"]) or role_chips(request.user)
+    log_bot(request, state, follow)
     reply = Reply()
-    reply.say(f"✓ Done: {line}")
-    reply.say("What next?")
-    reply.chips = role_chips(request.user)
+    reply.say(f"✓ Done: {done['line']}")
+    reply.parts += follow.parts
+    reply.chips = follow.chips
     return render_bot(request, reply)
 
 
@@ -534,6 +602,18 @@ def message_turn(request, state, text, reply):
         return
     if state["asking"]:
         field = state["asking"]
+        # A bare tracking ID or a chip label of the role starts that request instead (FB-22).
+        if field != "tracking_id" and TRACKING_ID.fullmatch(text.strip()):
+            clear_request(state)
+            start_typed(user, state, default_read_intent(user), {"tracking_id": text.strip().upper()}, reply)
+            advance(request, state, reply)
+            return
+        choices = choices_for(user, state, field) or []
+        chip = typed_chip(user, text) if match_choice(text, choices) is None else ""  # a choice wins
+        if chip:
+            clear_request(state)
+            chip_turn(request, state, chip, "", reply)
+            return
         try:
             fill_typed(user, state, field, text)
         except FieldError as error:
@@ -590,6 +670,11 @@ def chip_turn(request, state, chip, value, reply):
         reply.say("Cancelled. What next?")
         reply.chips = role_chips(user)
         return "Cancel"
+    if chip == "menu":
+        clear_request(state)
+        reply.say("What next?")
+        reply.chips = role_chips(user)
+        return "Menu"
     if chip == "choose" and state["asking"]:
         field = state["asking"]
         label = choice_label(user, state, field, value)
@@ -669,6 +754,15 @@ def start_typed(user, state, intent, given, reply):
     start(state, intent)
     if fill_given(user, state, given, reply) and intent in OPENERS:
         reply.say(OPENERS[intent])
+
+
+def typed_chip(user, text):
+    """The chip of the role (or Menu) whose label is exactly the typed text, ignoring case, or ""."""
+    typed = text.strip().casefold()
+    for chip in role_chips(user) + [MENU_CHIP]:
+        if chip["label"].casefold() == typed:
+            return chip["chip"]
+    return ""
 
 
 def other_role_intent(user, text):
@@ -1003,6 +1097,7 @@ def ask(user, state, field, reply, chips=None):
         options = (choices_for(user, state, field) or []) + extra_chips(state, field)
         reply.chips = [{"label": label, "chip": "choose", "value": value} for value, label in options]
     reply.chip("Cancel", "cancel")
+    reply.chip("Menu", "menu")  # FB-22
 
 
 def complaint_chips(user, intent):
@@ -1040,15 +1135,19 @@ def complaint_url(user, complaint):
     return reverse(name, args=[complaint.tracking_id])
 
 
-def complaint_rows(user, complaints, note=None):
+def complaint_rows(user, complaints, note=None, open_chip=False):
+    """Up to ROWS rows; open_chip: each with an Open chip (track or show_complaint, FB-22)."""
     rows = []
     for complaint in complaints[:ROWS]:
-        rows.append({
+        row = {
             "text": f"{complaint.tracking_id} · {complaint.title}",
             "url": complaint_url(user, complaint),
             "complaint": complaint,
             "note": note(complaint) if note else complaint.location,
-        })
+        }
+        if open_chip:
+            row["open"] = {"chip": default_read_intent(user), "value": complaint.tracking_id}
+        rows.append(row)
     return rows
 
 
@@ -1117,7 +1216,8 @@ def answer_my_complaints(request, fields, reply):
     total = complaints.count()
     label = f"{Complaint.Status(status).label} complaints" if status else "Your complaints"
     reply.say(f"{label}: {total}.")
-    rows = complaint_rows(user, complaints, note=lambda c: "Supported" if c.reporter_id != user.pk else c.location)
+    rows = complaint_rows(user, complaints, note=lambda c: "Supported" if c.reporter_id != user.pk else c.location,
+                          open_chip=True)
     reply.section("", rows, total, url_with("student:complaint_list", {"status": status}))
 
 
@@ -1131,7 +1231,8 @@ def answer_search(request, fields, reply):
     complaints = search_complaints(own_and_supported(user).order_by("-updated_at"), query)
     total = complaints.count()
     reply.say(f"{total} complaint{pluralize(total)} match “{query}”." if total else f"No complaints match “{query}”.")
-    reply.section("", complaint_rows(user, complaints), total, url_with("student:complaint_list", {"q": query}))
+    reply.section("", complaint_rows(user, complaints, open_chip=True), total,
+                  url_with("student:complaint_list", {"q": query}))
 
 
 def scope_name(user):
@@ -1146,14 +1247,15 @@ def answer_attention(request, fields, reply):
     new = complaints.filter(status=Complaint.Status.SUBMITTED)
     reply.section(f"New: {new.count()}", [], new.count(), url_with("console:queue", {"status": "submitted"}))
     late = overdue(complaints).order_by("due_date", "tracking_id")
-    reply.section(f"Overdue: {late.count()}", complaint_rows(user, late, note=lambda c: f"Due {day(c.due_date)}"),
+    reply.section(f"Overdue: {late.count()}",
+                  complaint_rows(user, late, note=lambda c: f"Due {day(c.due_date)}", open_chip=True),
                   late.count(), url_with("console:queue", {"overdue": "1"}))
     soon = due_soon(complaints, today)
     reply.section(f"Due in next 3 days: {soon.count()}",
-                  complaint_rows(user, soon, note=lambda c: f"Due {day(c.due_date)}"), soon.count())
+                  complaint_rows(user, soon, note=lambda c: f"Due {day(c.due_date)}", open_chip=True), soon.count())
     popular = list(most_supported(complaints))
     reply.section("Most supported", complaint_rows(
-        user, popular, note=lambda c: f"{c.supporters + 1} students affected"), len(popular))
+        user, popular, note=lambda c: f"{c.supporters + 1} students affected", open_chip=True), len(popular))
     if not popular:
         reply.say('No open complaint has a "Me too" yet.')  # the A-01 empty text
     reply.link("Open the dashboard", reverse("console:dashboard"))
@@ -1178,7 +1280,7 @@ def answer_queue(request, fields, reply):
     described = ", ".join(e for e in [status_label.lower() + " complaints"] + extra if e)
     reply.say(f"{scope_name(user)} · {described[0].upper() + described[1:]}: {total}.")
     reply.section("", complaint_rows(user, complaints, note=lambda c: (
-        f"Due {day(c.due_date)}" if c.due_date else c.location)), total, url_with("console:queue", params))
+        f"Due {day(c.due_date)}" if c.due_date else c.location), open_chip=True), total, url_with("console:queue", params))
 
 
 def answer_show_complaint(request, fields, reply):

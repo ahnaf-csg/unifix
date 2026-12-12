@@ -2,6 +2,7 @@
 {# who="bot": an assistant.intents.Reply: its parts in order (lines, sections of rows #}
 {# with a link to the full list, links), then an optional confirm card and chips. #}
 {# Numbers are already the pages' numbers (docs/03 §8); this template only words them. #}
+{# live: chips are shown only on the latest assistant message (FB-22, docs/05 §8). #}
 {% if who == "user" %}
 <div class="chat-msg chat-msg-user">{{ text }}</div>
 {% else %}
@@ -22,6 +23,7 @@
                 {% if row.complaint %}{% include "partials/status_badge.html" with complaint=row.complaint %}{% endif %}
                 {% if row.state %}<span class="badge-{{ row.state }}">{{ row.state_label }}</span>{% endif %}
                 {% if row.note %}<small class="text-muted">{{ row.note }}</small>{% endif %}
+                {% if live and row.open %}<button class="chat-chip" type="button" aria-label="Open {{ row.open.value }}" data-chip="{{ row.open.chip }}" data-value="{{ row.open.value }}">Open</button>{% endif %}
               </li>
             {% endfor %}
           </ul>
@@ -33,7 +35,7 @@
     {% endif %}
   {% endfor %}
   {% if m.card %}{{ m.card }}{% endif %}
-  {% if m.chips %}
+  {% if live and m.chips %}
     <p>{% for chip in m.chips %}<button class="chat-chip" type="button" data-chip="{{ chip.chip }}" data-value="{{ chip.value }}">{{ chip.label }}</button>{% endfor %}</p>
   {% endif %}
 </div>

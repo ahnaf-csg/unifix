@@ -2,9 +2,10 @@
 {# Both are position: fixed, so they never take a cell of the page grid. The panel is #}
 {# closed on every page load; static/js/assistant.js opens it and asks assistant:chat #}
 {# for the conversation so far. The message box is a real form with its own CSRF token, #}
-{# which the script sends in the X-CSRFToken header (docs/05 §8). #}
-<button class="chat-launcher btn btn-primary" type="button" aria-controls="chat-panel" aria-expanded="false" data-chat-open>Ask UniFix</button>
-<section class="chat-panel" id="chat-panel" aria-label="UniFix assistant" hidden>
+{# which the script sends in the X-CSRFToken header (docs/05 §8). FB-22: when a "✓ Done" #}
+{# line is waiting (chat_auto_open), the panel is rendered open and the script fills it. #}
+<button class="chat-launcher btn btn-primary" type="button" aria-controls="chat-panel" aria-expanded="{% if chat_auto_open %}true{% else %}false{% endif %}" data-chat-open{% if chat_auto_open %} hidden{% endif %}>Ask UniFix</button>
+<section class="chat-panel" id="chat-panel" aria-label="UniFix assistant"{% if chat_auto_open %} data-chat-auto-open{% else %} hidden{% endif %}>
   <header>
     <strong>UniFix assistant</strong>
     <button class="btn btn-sm" type="button" data-chat-close>Close</button>

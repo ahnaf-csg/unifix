@@ -200,7 +200,7 @@ class StudentReadTests(AssistantTestCase):
         reply = self.chat(chip="my_complaints")
         self.assertIn(f"Your complaints: {total}.", reply)
         self.assertIn(f"Showing 5 of {total}", reply)
-        self.assertEqual(reply.count("UF-0"), 5)
+        self.assertEqual(reply.count("[Open|track=UF-0"), 5)  # 5 rows, each with its Open chip (FB-22)
 
         reply = self.say("my verified complaints", {"intent": "my_complaints", "fields": {"status": "Verified"}})
         page = self.client.get(reverse("student:complaint_list"), {"status": "verified"})
@@ -804,3 +804,152 @@ class OtherRoleTests(AssistantTestCase):
         self.login(IT_ADMIN)
         reply = self.say("rate UF-0004 five stars", {"intent": "none", "fields": {}})
         self.assertIn("That isn't something you can do here.", reply)
+
+
+# --- FB-22: Ahnaf's browser review of the chat (TC-137 to TC-142) ------------------------
+
+
+class GuidedChatTests(AssistantTestCase):
+    """Next step after ✓ Done, auto-reopen, Open chips, sort, replay and leaving a question."""
+
+    post_card = CardPostTests.post_card
+
+    def done(self):
+        return self.chat(open=True)
+
+    def test_tc137_next_step_chips_after_done(self):
+        self.login(IT_ADMIN)  # a full lifecycle by chips: Start review → Verify → Start work → Mark resolved
+        self.post_card(self.html(chip="start_review", value="UF-0006"))
+        reply = self.done()
+        self.assertIn("✓ Done: UF-0006 is now Under review.", reply)
+        chips = ["[Next: Verify|verify=UF-0006]", "[Reject|reject=UF-0006]", "[Add note|note=UF-0006]", "[Menu|menu=]"]
+        positions = [reply.index(chip) for chip in chips]
+        self.assertEqual(positions, sorted(positions))
+        self.chat(chip="verify", value="UF-0006")
+        self.chat(chip="choose", value="high")
+        self.post_card(self.html(chip="choose", value=(timezone.localdate() + timedelta(days=3)).isoformat()))
+        self.assertIn("[Next: Start work|start_work=UF-0006]", self.done())
+        self.post_card(self.html(chip="start_work", value="UF-0006"))
+        self.assertIn("[Next: Mark resolved|resolve=UF-0006]", self.done())
+        self.chat(chip="resolve", value="UF-0006")
+        self.post_card(self.html(message="New power supply fitted."))
+        reply = self.done()
+        self.assertIn("✓ Done: UF-0006 is now Resolved.", reply)
+        self.assertNotIn("Next:", reply)  # the student confirms or reopens now
+        self.assertIn("[Add note|note=UF-0006]", reply)
+        self.assertIn("[Menu|menu=]", reply)
+
+        self.login(STUDENT)
+        self.chat(chip="new_complaint")
+        self.chat(chip="choose", value=str(Category.objects.get(name="Lab computers").pk))
+        self.chat(chip="choose", value="nac")
+        self.post_card(self.say("701", raw=True), title="Keyboard missing keys", description="E and R keys.")
+        new = Complaint.objects.get(title="Keyboard missing keys").tracking_id
+        self.assertIn(f"[Track {new}|track={new}]", self.done())
+        self.post_card(self.html(chip="confirm", value="UF-0001"))
+        self.assertIn("[Rate UF-0001|rate=UF-0001]", self.done())
+
+        self.login(SUPER_ADMIN)
+        self.chat(chip="reassign", value="UF-0010")
+        self.chat(message="IT Services")
+        self.post_card(self.html(message="A network fault, not a security one."))
+        self.assertIn("[Open UF-0010|show_complaint=UF-0010]", self.done())
+        priya = User.objects.get(email="priya.saha@northsouth.edu")
+        self.post_card(self.html(chip="suspend", value=f"user:{priya.pk}"))
+        reply = self.done()
+        self.assertIn("✓ Done: Priya Saha's account was suspended.", reply)
+        self.assertIn("What next?", reply)
+        self.assertIn("[Needs attention|attention=]", reply)  # the role's chips, no next step
+        self.assertNotIn("[Menu|menu=]", reply)
+
+    def test_tc138_panel_opens_by_itself_only_for_a_waiting_done_line(self):
+        self.login(IT_ADMIN)
+        closed = 'id="chat-panel" aria-label="UniFix assistant" hidden'
+        page = self.client.get(reverse("console:dashboard"))
+        self.assertContains(page, closed)
+        self.assertNotContains(page, "data-chat-auto-open")
+        self.chat(chip="verify", value="UF-0012")
+        self.chat(chip="choose", value="high")
+        card = card_of(self.html(chip="choose", value=(timezone.localdate() + timedelta(days=3)).isoformat()))
+        failed = self.client.post(card["action"], {**card["fields"], "due_date": timezone.localdate().isoformat()})
+        self.assertContains(failed, closed, status_code=400)  # a failed post: no ✓ Done, panel closed
+        response = self.client.post(card["action"], card["fields"], follow=True)
+        self.assertContains(response, "data-chat-auto-open")
+        self.assertNotContains(response, closed)
+        self.assertIn("✓ Done: UF-0012 is now Verified.", self.chat(open=True))
+        self.assertContains(self.client.get(reverse("console:dashboard")), closed)  # shown: closed again
+
+    def test_tc139_list_rows_have_open_chips(self):
+        self.login(IT_ADMIN)
+        reply = self.chat(chip="attention")
+        self.assertIn("[Open|show_complaint=UF-0014]", reply)
+        self.assertIn("Wi-Fi login page not loading in NAC", self.chat(chip="show_complaint", value="UF-0014"))
+        reply = self.chat(chip="queue")
+        rows = queue_rows(self.user, {})[0]
+        self.assertEqual(reply.count("[Open|show_complaint=UF-"), min(rows.count(), 5))
+        self.login(STUDENT)
+        self.assertIn("[Open|track=UF-0003]", self.chat(chip="my_complaints"))
+        self.chat(chip="search")
+        self.assertIn("[Open|track=UF-0003]", self.say("chair"))
+        self.assertIn("Broken chair armrest", self.chat(chip="track", value="UF-0003"))
+
+    def test_tc140_queue_sorted_by_last_updated_by_default(self):
+        self.login(SUPER_ADMIN)
+        page = self.client.get(reverse("console:queue"))
+        self.assertEqual(page.context["sort"], "updated")
+        shown = [c.tracking_id for c in page.context["complaints"]]
+        newest = visible_complaints(self.user).filter(status__in=Complaint.OPEN_STATUSES).order_by("-updated_at")
+        self.assertEqual(shown, [c.tracking_id for c in newest])
+        reply = self.chat(chip="queue")
+        found = re.findall(r"\[Open\|show_complaint=(UF-\d{4})\]", reply)
+        self.assertEqual(found, shown[:5])  # the chat's queue: the same rows, the same order
+        due = [c.tracking_id for c in self.client.get(reverse("console:queue"), {"sort": "due"}).context["complaints"]]
+        self.assertNotEqual(due, shown)
+        dates = [Complaint.objects.get(tracking_id=t).due_date for t in due]
+        known = [d for d in dates if d]
+        self.assertEqual(known, sorted(known))
+        self.assertEqual(dates[len(known):], [None] * (len(dates) - len(known)))  # no due date last
+
+    def test_tc141_only_the_latest_message_has_live_chips(self):
+        self.login(STUDENT)
+        self.chat(chip="my_complaints")
+        self.chat(chip="notifications")
+        self.chat(chip="profile")
+        opened = self.html(open=True)
+        self.assertEqual(opened.count('data-chip="new_complaint"'), 1)  # the latest message only
+        self.assertEqual(opened.count('aria-label="Open '), 0)  # the older rows' Open chips are gone
+        last = opened.rsplit('<div class="chat-msg">', 1)[1]
+        self.assertIn('data-chip="new_complaint"', last)
+        self.html(chip="confirm", value="UF-0001")  # a pending card, then another answer
+        self.chat(chip="help")
+        opened = self.html(open=True)
+        self.assertIn('<div class="chat-card">', opened)  # the pending card keeps its form
+        self.assertEqual(opened.count('data-chip="new_complaint"'), 1)
+
+    def test_tc142_leaving_a_waiting_question(self):
+        self.login(IT_ADMIN)
+        reply = self.chat(chip="verify", value="UF-0012")
+        self.assertIn("Which priority?", reply)
+        self.assertIn("[Cancel|cancel=][Menu|menu=]", reply)
+        reply = self.say("UF-0004")  # a bare tracking ID: that complaint instead
+        self.assertIn("Library 3rd floor Wi-Fi drops", reply)
+        self.assertNotIn("not one of the choices", reply)
+        self.assertEqual(self.client.session["assistant_state"]["intent"], "")
+        self.chat(chip="verify", value="UF-0012")
+        reply = self.chat(chip="menu")
+        self.assertIn("What next?", reply)
+        self.assertIn("[Needs attention|attention=]", reply)
+        self.assertEqual(self.client.session["assistant_state"]["asking"], "")
+        self.chat(chip="show_complaint")
+        self.assertIn("Projector remote missing", self.say("UF-0012"))  # the ID answers an ID question
+
+        self.login(SUPER_ADMIN)
+        self.assertIn("Which report?", self.chat(chip="report"))
+        reply = self.say("UF-0010")
+        self.assertIn("UF-0010", reply)
+        self.assertIn("Let's open that complaint.", reply)
+        self.chat(chip="find_user")
+        reply = self.say("queue")  # a chip label of the role, any case
+        self.assertIn("Here's the queue.", reply)
+        self.chat(chip="find_user")
+        self.assertIn("What next?", self.say("Menu"))

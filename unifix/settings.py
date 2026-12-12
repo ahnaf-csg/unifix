@@ -66,6 +66,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "notifications.context_processors.unread_count",  # bell count (C-11)
+                "assistant.context_processors.chat_panel",  # opens the chat for a waiting ✓ Done (FB-22)
             ],
         },
     },

@@ -41,12 +41,12 @@ document.addEventListener("DOMContentLoaded", function () {
       });
   }
 
-  function open() {
+  function open(focus) {
     panel.hidden = false;
     launcher.hidden = true;
     launcher.setAttribute("aria-expanded", "true");
     send({ open: true }, true);
-    input.focus();
+    if (focus !== false) input.focus();
   }
 
   function close() {
@@ -56,7 +56,10 @@ document.addEventListener("DOMContentLoaded", function () {
     launcher.focus();
   }
 
-  launcher.addEventListener("click", open);
+  launcher.addEventListener("click", function () { open(true); });
+  // FB-22: the page after a card's post opens the panel for its "✓ Done" line. No focus,
+  // so a phone keyboard does not cover the page.
+  if (panel.hasAttribute("data-chat-auto-open")) open(false);
   panel.querySelector("[data-chat-close]").addEventListener("click", close);
   panel.addEventListener("keydown", function (event) {
     if (event.key === "Escape") close();

@@ -121,7 +121,8 @@ def queue_rows(user, params):
         complaints = resolved_this_week(complaints)
     complaints = search_complaints(complaints, query, people=True)
 
-    sort = "updated" if params.get("sort") == "updated" else "due"
+    # Most recently updated first by default; "due" stays a choice (FB-22, docs/07 Dec 2026).
+    sort = "due" if params.get("sort") == "due" else "updated"
     if sort == "due":
         # Soonest due date first; complaints without a due date (not verified yet) last.
         complaints = complaints.order_by(F("due_date").asc(nulls_last=True), "-updated_at")
