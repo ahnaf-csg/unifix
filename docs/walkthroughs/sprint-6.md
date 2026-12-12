@@ -91,6 +91,14 @@ Posting it is a normal form submit: the browser leaves the chat and the view doe
 ### 3.7 ✓ Done (`set_pending()`, `check_done()`, `done_line()`)
 When a card is shown, `assistant_pending = {intent, target, since}` is saved (a newer card replaces it). At the start of the next chat request `check_done()` looks for the evidence the post left: a `ComplaintUpdate` by this user with the card's action (`DONE_ACTION`) since then, a `Rating`, `suspended_at`, the account state, or no unread notifications older than `since`. If found, "✓ Done: …" is shown **once** and the request is cleared. After 30 minutes (`PENDING_MINUTES`) an unposted card is forgotten. Old cards in the log are replayed without their form (`plain`), so a stale form cannot be posted twice.
 
+**FB-22 additions (both must explain these).**
+- *Where is the waiting line seen?* `assistant_done` now keeps `{line, intent, tracking_id}`. A context processor, `assistant/context_processors.py` → `chat_panel()`, runs `check_done()` on every page; when a line is waiting it sets `chat_auto_open`, so `partials/assistant.html` renders the panel open (`data-chat-auto-open`) and `assistant.js` fills it without focusing the box (a phone keyboard would cover the page). Otherwise the panel stays closed (`07` Q4 as amended).
+- *The next step* (`next_step_chips()`): worked out when the line is shown, from the complaint as it is then, with the methods the page uses: `allowed_actions(user)` (enabled ones, in order; the first labelled "Next: …"), `can_add_note(user)`, `action_check()` for Reassign (Super Admin); students get Track after submitting and Rate after confirming (`student_actions()`). Then **Menu**. Nothing new decides what is allowed, and the view checks again on the post.
+- *Replay* (`log_bot()`, `opening()`): each assistant message is logged as `html` (live), `plain` (no card), `card` (card, no chips) and `bare` (neither). On reopening only the latest assistant message is live; a still-pending card keeps its form.
+- *Leaving a question* (`message_turn()`, `typed_chip()`): while `asking` is set, a bare tracking ID (unless the question asks for one) or a chip label of the role, typed exactly (a matching choice wins), drops the request and starts the new one, as a tapped chip would. The **Menu** chip (`menu` control) does the same with the role's chips.
+- *Open chips*: `complaint_rows(…, open_chip=True)` adds the row's tracking ID with `show_complaint` (admins) or `track` (students) in attention, queue, my_complaints and search answers.
+- *A-02 sort*: `queue_rows()` now defaults to `updated` (`sort=due` is the choice); the chat's queue uses the same function, so both lists match (TC-140).
+
 ### 3.8 The language model (`assistant/llm.py`)
 - `llm_enabled()`: all three settings set (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`). Otherwise no call is made and chips do everything.
 - `system_prompt(role, state)` tells the model the role's intents with their fields and the **menu lists** (`menu_lists()`: category, building, status, priority, department, report and topic labels, today's date). **What it never sees (NFR-03, TC-124):** a complaint description, a name from the database, a password.
@@ -166,7 +174,7 @@ Likely questions:
 
 ---
 
-## 6. Tests (140 in total, 23 new in `assistant/tests.py`)
+## 6. Tests (148 in total, 31 new in `assistant/tests.py`)
 
 No test calls the network: the test settings leave `LLM_API_KEY` empty and the base class patches `requests.post` to raise `ConnectionError`. Tests that need the model use `LLM_ON` settings and a patched reply (`model_reply()`).
 
@@ -183,6 +191,13 @@ No test calls the network: the test settings leave `LLM_API_KEY` empty and the b
 | TC-133 | ✓ Done once; not after a failed post; gone after logout |
 | TC-134 | Waiting choice: one `parse_field()` call with only the field and choices; never a guess |
 | TC-135 | Explain: fixed text and link; unknown topic → chips; SA-01 link for the Super Admin only |
+| TC-136 | Another role's action named in a typed request → "That isn't something you can do here." (I-116) |
+| TC-137 | Next step after ✓ Done: a full lifecycle by chips (Next: Verify → Start work → Mark resolved), Track, Rate, Open, and the role's chips after Suspend (FB-22) |
+| TC-138 | The panel rendered open only when a ✓ Done line is waiting; closed after a failed post and on the next page |
+| TC-139 | Open chips on attention, queue, my complaints and search rows; tapping one answers for that complaint |
+| TC-140 | A-02 and the chat's queue: Last updated by default, Due date as a choice |
+| TC-141 | Replay: only the latest assistant message has chips; a pending card keeps its form |
+| TC-142 | Leaving a waiting question: a tracking ID, a chip label, the Menu chip; an ID still answers an ID question |
 
 ---
 
