@@ -69,7 +69,7 @@ Rules:
 | C-18 search, VR-14, exact tracking ID, admin tabs (Sprint 5) | TC-106 to TC-108, TC-111 |
 | A-03 Rated history entry (Sprint 5) | TC-112 |
 | FB-21 top bar columns, empty Students and Users tabs (Sprint 5) | TC-113 |
-| C-19 chat assistant: endpoint, panel, chips, read answers, language model and fallback, field checks, cards, ✓ Done (Sprint 6) | TC-114 to TC-136 |
+| C-19 chat assistant: endpoint, panel, chips, read answers, language model and fallback, field checks, cards, ✓ Done (Sprint 6) | TC-114 to TC-142 |
 
 ## 3. Test Cases
 
@@ -162,7 +162,7 @@ Rules:
 | TC-75 | `complaints/tests.py` | Reporter and IT admin open S-05/A-06; mark all read by GET, then POST | Own notifications only, newest first, links to S-04 (student) or A-03 (admin), unread highlighted; bell "2 unread"; opening reads nothing; GET 405; POST marks only own as read |
 | TC-76 | `complaints/tests.py` | S-01 with six notifications | The 5 newest, with a link to S-05 |
 | TC-77 | `complaints/tests.py` | Withdraw on S-04 as supporter, stranger, reporter (GET and POST); a complaint under review | No button and refused; 404; 405 then withdrawn with a message and no button; no button |
-| TC-78 | `complaints/tests.py` | A-02 as IT admin, FAC admin, Super Admin with each filter, search and sort; as a student | Open complaints of the own department by default, soonest due first, no due date last; filters, `?q=` (name, email) and `department` (Super Admin only) work; overdue row flagged; another department's ID finds nothing; student 403 |
+| TC-78 | `complaints/tests.py` | A-02 as IT admin, FAC admin, Super Admin with each filter, search and sort; as a student | Open complaints of the own department by default, most recently updated first (Sprint 6, FB-22; was: soonest due first, no due date last); `sort=due`: soonest due first, no due date last; filters, `?q=` (name, email) and `department` (Super Admin only) work; overdue row flagged; another department's ID finds nothing; student 403 |
 | TC-79 | `complaints/tests.py` | A-03 for own admin, other admin, student, Super Admin; reporter with gender female | 200, 404, 403, 200; reporter card with counts, neutral avatar, no gender, disabled A-05 link; history with names, Me too grouped, internal note marked |
 | TC-80 | `complaints/tests.py` | Action bar on Submitted, Under review, Closed | Start review as a plain button; forms only for enabled actions; hints; all five "Not available" and no Add note on Closed |
 | TC-81 | `complaints/tests.py` | POST each action as own admin; other admin; `reassign`; GET; verify while Submitted; bad due date; blank reason; PDF proof; valid resolve with photo; internal note | Redirect to A-03 with a message; 404; 404; 405; 400 with the error shown; 400 with the form open; 400; 400; resolved with a `console:attachment` link; internal note stored |
@@ -235,6 +235,12 @@ Every chat test runs without the network: a base class sets `LLM_API_KEY` empty 
 | TC-134 | `assistant/tests.py` | A waiting choice typed loosely, model on (patched) and off | One `parse_field()` call with only the field and its choices; a valid answer fills the field, an invalid or empty one asks again with chips; with the model off no call |
 | TC-135 | `assistant/tests.py` | explain: a topic picked (chip or model), an unknown topic, fix_time per role | The fixed text and link; the topics as chips; the SA-01 link for the Super Admin only |
 | TC-136 | `assistant/tests.py` | A student types "verify UF-0006" with the model faked to answer `none`; "verify UF-0006 with high priority" faked as `confirm`; "please confirm the fix, I verified it works" faked as `confirm`; an unrelated message answered `none`; the system prompt (I-116) | "That isn't something you can do here." with the chips, no card, no "confirm" opener (both verify messages); the normal Confirm fix card; the chips fallback; the prompt tells the model to answer `none` |
+| TC-137 | `assistant/tests.py` | "✓ Done" after Start review, Verify, Start work and Mark resolved (IT admin); after a new complaint and Confirm fix (student); after Reassign (Super Admin); after Suspend (FB-22) | The complaint's next enabled actions as chips, the first "Next: <label>", Add note, then Menu; Track <ID>; Rate <ID>; Open <ID>; "What next?" and the role's chips |
+| TC-138 | `assistant/tests.py` | A page after a card's post, an ordinary page, a page after a failed post (FB-22) | The panel rendered open with `data-chat-auto-open` only when a "✓ Done" line is waiting; otherwise `hidden` |
+| TC-139 | `assistant/tests.py` | Needs attention, Queue (admin); My complaints, Search (student); tapping a row's Open chip (FB-22) | Each row has an Open chip with its tracking ID (`show_complaint` or `track`); tapping it gives the complaint's answer |
+| TC-140 | `assistant/tests.py` | The chat's queue with no sort and with `due` (FB-22) | Rows equal A-02's: most recently updated first by default; soonest due first for `due` |
+| TC-141 | `assistant/tests.py` | Reopening the panel after several answers (FB-22) | Only the latest assistant message has chips; older ones none; a pending card still shown with its form |
+| TC-142 | `assistant/tests.py` | While a question waits: a bare tracking ID, a chip label ("Queue", "Find a user"), the Menu chip; a tracking ID as the answer to a tracking ID question (FB-22) | The waiting request is dropped and the new one answered; Menu shows the role's chips; the ID fills the field |
 
 ## 4. Manual Checklist (each sprint)
 
@@ -302,6 +308,7 @@ From Sprint 6 (fresh database, `seed_demo` run twice), first with `LLM_API_KEY` 
 44. As the Super Admin: Reports → Overview shows the SA-01 figures with "5.8 days (5 resolved in period, including reopened)" and "Open Reports with this period" opens SA-01 with the same dates. Student record → "priya" → Suspend → the card → Suspend: A-05 shows Suspended; ✓ Done. Your own account gives "You can't change your own account here."; there is no Delete in the chat.
 45. With a model set up: "the projector in NAC 512 is not working" starts a new complaint with Projector & AV, NAC, 512; "verify UF-0006 high priority due in 3 days" (IT admin) shows the Verify card; answering "Which priority?" with "pretty urgent" is read once and checked, or asked again. Stop the service (or set a wrong key): the fallback and chips appear, and the server log has only the error type.
 46. Repeat 40, 43 and 44 at 375 px: the bottom sheet scrolls, cards fit, no sideways page scroll.
+47. FB-22, by tapping only: as `it.admin@northsouth.edu`, Open a complaint → UF-0006 → Start review → the card's button: A-03 opens with the panel open on "✓ Done" and "Next: Verify" first; tap it, pick High and In 3 days, Verify; then Next: Start work, then Next: Mark resolved (type a note). As Rafiq, submit a new complaint: S-04 opens with the panel open and **Track UF-…**. As the Super Admin, Reports → (Which report?) type `UF-0010`: the report question is dropped and UF-0010 opens. Reload any page: the panel stays closed. A-02 lists the most recently updated complaint first. Repeat at 375 px.
 
 ## 5. Planned for Later Sprints
 
@@ -311,4 +318,4 @@ From Sprint 6 (fresh database, `seed_demo` run twice), first with `LLM_API_KEY` 
 | 3 | VR-02, VR-03, VR-04 (reject reason, resolve note), VR-05, VR-16; workflow methods and their history and notifications (`03` §4), `allowed_actions(user)`, A-02 filters and search, A-03 action bar, console files, notifications list and bell, S-04 Withdraw, seed on the real methods. Test cases TC-62 onwards are added here with the code. |
 | 4 | VR-04 (reopen reason), VR-06, VR-10, VR-12, VR-13 (SA-03), VR-14 (A-04/A-05 scope). Done: TC-83 to TC-98 |
 | 5 | VR-14 (top-bar search), SA-01 reports, A-01 charts, `suspended_at`, seed UF-0015 (D4), A-03 Rated entry: TC-99 to TC-113 (CR-17; TC-113 from FB-21), written in Sprint 5 |
-| 6 | C-19 chat assistant through the existing rules (VR-01 to VR-14), NFR-03 (what the language model sees): TC-114 to TC-136 (CR-18; TC-136 from I-116), written in Sprint 6 |
+| 6 | C-19 chat assistant through the existing rules (VR-01 to VR-14), NFR-03 (what the language model sees): TC-114 to TC-142 (CR-18; TC-136 from I-116, TC-137 to TC-142 from FB-22), written in Sprint 6 |
